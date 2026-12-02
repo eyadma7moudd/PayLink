@@ -27,3 +27,6 @@ services:
 
 volumes:
   postgres_data:
+
+environment:
+  DATABASE_URL: postgresql+psycopg://paylink_user:paylink_password@db:5432/paylink
