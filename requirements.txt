@@ -7,3 +7,4 @@ pytest
 httpx
 ruff
 alembic
+pytest-cov
