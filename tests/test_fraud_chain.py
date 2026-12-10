@@ -68,7 +68,7 @@ def test_payment_below_minimum_is_rejected():
     )
 
     assert result.allowed is False
-    assert result.reason == "Payment amount is below the minimum limit"
+    assert result.reason == "Payment amount is below the minimum limit of 5.00 EGP"
 
 
 def test_payment_at_minimum_is_allowed():
@@ -92,7 +92,7 @@ def test_payment_above_maximum_is_rejected():
     )
 
     assert result.allowed is False
-    assert result.reason == "Payment amount exceeds the maximum limit"
+    assert result.reason == "Payment amount exceeds the maximum limit of 10000.00 EGP"
 
 
 def test_payment_at_maximum_is_allowed():
@@ -121,7 +121,8 @@ def test_basic_user_daily_limit_is_enforced():
     )
 
     assert result.allowed is False
-    assert result.reason == "Daily payment limit exceeded"
+    assert result.reason == "Daily payment limit of 5000.00 EGP exceeded"
+
 
 
 def test_basic_user_at_daily_limit_is_allowed():
@@ -163,7 +164,7 @@ def test_verified_user_daily_limit_is_enforced():
     )
 
     assert result.allowed is False
-    assert result.reason == "Daily payment limit exceeded"
+    assert result.reason == "Daily payment limit of 30000.00 EGP exceeded"
 
 
 def test_first_five_attempts_do_not_trigger_velocity_block():
