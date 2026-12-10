@@ -26,7 +26,7 @@ class InquiryExpiredError(Exception):
     pass
 
 
-# ---------------- billers (implemented by Member 3) ----------------
+# ---------------- billers  ----------------
 class BillerStatus(str, Enum):
     CONFIRMED = "CONFIRMED"  # biller says paid
     REFUSED = "REFUSED"  # biller says no (reason must be clear for the SMS)
@@ -51,7 +51,7 @@ class BillerResult:
 
 class BillerGateway(Protocol):
     """
-    Contract for Member 3's adapters (resolved by the Factory per service).
+    Contract for adapters (resolved by the Factory per service).
     - A refusal is RETURNED as BillerStatus.REFUSED with a clear `reason`, never raised.
     - No answer within the biller timeout: raise BillerTimeoutError (or return TIMEOUT).
     - Amounts are Decimal EGP; adapters convert (e.g. piasters for ElectroCo v2).
@@ -79,7 +79,7 @@ class InquiryPort(Protocol):
         ...
 
 
-# ---------------- wallet and accounts (implemented by Member 1) ----------------
+# ---------------- wallet and accounts  ----------------
 class WalletPort(Protocol):
     def hold_funds(self, customer_id: UUID, payment_id: UUID, amount: Decimal) -> None:
         """Available -> held. Raise InsufficientFundsError. The payment row already exists."""
