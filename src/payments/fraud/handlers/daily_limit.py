@@ -1,24 +1,19 @@
-from decimal import Decimal
-
 from src.payments.fraud.handlers.base import FraudContext, FraudHandler, FraudResult
 
 
 class DailyLimitHandler(FraudHandler):
-    BASIC_LIMIT = Decimal("5000.00")
-    VERIFIED_LIMIT = Decimal("30000.00")
-
     def check(self, context: FraudContext) -> FraudResult:
-        if context.verification_level == "Verified":
-            daily_limit = self.VERIFIED_LIMIT
+        limits = context.limits
+
+        if context.verification_level.upper() == "VERIFIED":
+            daily_limit = limits.verified_daily_limit
         else:
-            daily_limit = self.BASIC_LIMIT
+            daily_limit = limits.basic_daily_limit
 
-        new_daily_total = context.daily_total + context.total_amount
-
-        if new_daily_total > daily_limit:
+        if context.daily_total + context.total_amount > daily_limit:
             return FraudResult(
                 allowed=False,
-                reason="Daily payment limit exceeded",
+                reason=f"Daily payment limit of {daily_limit} EGP exceeded",
             )
 
         return FraudResult(allowed=True)

@@ -1,23 +1,20 @@
-from decimal import Decimal
-
 from src.payments.fraud.handlers.base import FraudContext, FraudHandler, FraudResult
 
 
 class PaymentLimitsHandler(FraudHandler):
-    MIN_AMOUNT = Decimal("5.00")
-    MAX_AMOUNT = Decimal("10000.00")
-
     def check(self, context: FraudContext) -> FraudResult:
-        if context.bill_amount < self.MIN_AMOUNT:
+        limits = context.limits
+
+        if context.bill_amount < limits.min_amount:
             return FraudResult(
                 allowed=False,
-                reason="Payment amount is below the minimum limit",
+                reason=f"Payment amount is below the minimum limit of {limits.min_amount} EGP",
             )
 
-        if context.bill_amount > self.MAX_AMOUNT:
+        if context.bill_amount > limits.max_amount:
             return FraudResult(
                 allowed=False,
-                reason="Payment amount exceeds the maximum limit",
+                reason=f"Payment amount exceeds the maximum limit of {limits.max_amount} EGP",
             )
 
         return FraudResult(allowed=True)
