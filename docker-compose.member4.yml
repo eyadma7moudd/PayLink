@@ -1,0 +1,65 @@
+# Overlay: docker compose -f docker-compose.yml -f docker-compose.member4.yml up --build
+services:
+  member4-migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.member4
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+  member4-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.member4
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+    ports:
+      - "8001:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      member4-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    hostname: paylink-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  member4-notification-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.member4
+    command: ["python", "-m", "src.member4.workers.notifications"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq/
+      SMS_PROVIDER_URL: ${SMS_PROVIDER_URL:-}
+      SMS_PROVIDER_TOKEN: ${SMS_PROVIDER_TOKEN:-}
+      PUSH_PROVIDER_URL: ${PUSH_PROVIDER_URL:-}
+      PUSH_PROVIDER_TOKEN: ${PUSH_PROVIDER_TOKEN:-}
+      EMAIL_PROVIDER_URL: ${EMAIL_PROVIDER_URL:-}
+      EMAIL_PROVIDER_TOKEN: ${EMAIL_PROVIDER_TOKEN:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      member4-migrate:
+        condition: service_completed_successfully
