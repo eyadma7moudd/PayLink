@@ -1,9 +1,10 @@
-
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
+
+from src.payments.fraud.limits import FraudLimits
 
 
 @dataclass
@@ -12,11 +13,11 @@ class FraudContext:
     bill_amount: Decimal
     total_amount: Decimal
     daily_total: Decimal = Decimal("0.00")
-    verification_level: str = "Basic"
+    verification_level: str = "BASIC"
     recent_attempts: int = 0
     blocked_until: datetime | None = None
     current_time: datetime | None = None
-
+    limits: FraudLimits = field(default_factory=FraudLimits)
 
 @dataclass
 class FraudResult:
