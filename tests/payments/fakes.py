@@ -82,7 +82,13 @@ class FakePaymentRepo:
             and p.next_retry_at is not None
             and p.next_retry_at <= now
         ]
+    
+    def get_history(self, payment_id):
+        return [h for h in self.history if h.payment_id == payment_id]
 
+    def list_for_customer(self, customer_id, limit, offset):
+        items = [p for p in self.payments.values() if p.customer_id == customer_id]
+        return items[::-1][offset : offset + limit]
 
 class FakeWallet:
     def __init__(self, balance=Decimal("1000.00")):
@@ -180,6 +186,9 @@ class FakeRefundRepo:
     def commit(self):
         self.commits += 1
 
+    def list_pending(self, limit, offset):
+        pending = [r for r in self.items.values() if r.status == "PENDING"]
+        return pending[offset : offset + limit]
 
 class FakeRefundWallet:
     def __init__(self):

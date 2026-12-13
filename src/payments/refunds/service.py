@@ -36,6 +36,8 @@ class RefundRepository(Protocol):
 
     def commit(self) -> None: ...
 
+    def list_pending(self, limit: int, offset: int) -> list[RefundRequest]: ...
+
 
 class RefundService:
     def __init__(
@@ -111,3 +113,6 @@ class RefundService:
         # one commit: status change + wallet reversal succeed or fail together
         self._refunds.commit()
         return request
+
+    def list_pending(self, limit: int, offset: int) -> list[RefundRequest]:
+        return self._refunds.list_pending(limit, offset)

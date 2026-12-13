@@ -10,8 +10,17 @@ class Settings(BaseSettings):
     TOPUPNET_BASE_URL: str = "http://localhost:8103"
     TOPUPNET_API_KEY: str = ""
     INQUIRY_TTL_MINUTES: int = 10
+    DATABASE_URL: str
+    OTP_SECRET_KEY: str | None = None
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    # JWT authentication settings
+    JWT_SECRET_KEY: str
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+    )
 
 
 settings = Settings()
