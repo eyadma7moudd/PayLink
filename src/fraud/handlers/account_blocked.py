@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from src.payments.fraud.handlers.base import FraudContext, FraudHandler, FraudResult
+from src.fraud.handlers.base import FraudContext, FraudHandler, FraudResult
 
 
 class AccountBlockedHandler(FraudHandler):

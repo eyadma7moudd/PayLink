@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.staticfiles import StaticFiles
@@ -5,6 +6,8 @@ from swagger_ui_bundle import swagger_ui_path
 
 from src.api.auth import router as auth_router
 from src.api.verification import router as verification_router
+from src.payments.errors import register_exception_handlers
+from src.payments.router import router as payments_router
 
 app = FastAPI(
     title="PayLink API",
@@ -31,6 +34,10 @@ def custom_swagger_ui():
         swagger_js_url="/static/swagger-ui-bundle.js",
         swagger_css_url="/static/swagger-ui.css",
     )
+
+
+app.include_router(payments_router)
+register_exception_handlers(app)
 
 
 @app.get("/health")
