@@ -100,7 +100,7 @@ def get_callback_service(request: Request) -> TopUpNetCallbackService:
 
 @router.get("/billers", response_model=list[BillerResponse])
 def list_billers(
-    service: BillerCatalogService = Depends(get_catalog_service),  # noqa: B008
+    service: BillerCatalogService = Depends(get_catalog_service),
 ) -> list[BillerResponse]:
     return [_biller_response(biller) for biller in service.list_active_billers()]
 
@@ -111,7 +111,7 @@ def list_billers(
 )
 def list_services(
     biller_id: UUID,
-    service: BillerCatalogService = Depends(get_catalog_service),  # noqa: B008
+    service: BillerCatalogService = Depends(get_catalog_service),
 ) -> list[BillerServiceResponse]:
     return [
         _service_response(item)
@@ -126,7 +126,7 @@ def list_services(
 )
 def create_bill_inquiry(
     body: InquiryRequestBody,
-    service: BillerCatalogService = Depends(get_catalog_service),  # noqa: B008
+    service: BillerCatalogService = Depends(get_catalog_service),
 ) -> InquiryResponse:
     try:
         inquiry = service.create_inquiry(
@@ -152,7 +152,7 @@ def create_bill_inquiry(
 )
 def receive_topupnet_callback(
     body: TopUpNetCallbackBody,
-    service: TopUpNetCallbackService = Depends(get_callback_service),  # noqa: B008
+    service: TopUpNetCallbackService = Depends(get_callback_service),
 ) -> CallbackResponse:
     try:
         acknowledgement = service.handle(

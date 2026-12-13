@@ -1,17 +1,14 @@
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
-from sqlalchemy.exc import SQLAlchemyError
-
-from src.api.biller_routes import router as billers_router
-from src.integrations.errors import BillerIntegrationError
-
-from fastapi import FastAPI
 from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import SQLAlchemyError
 from swagger_ui_bundle import swagger_ui_path
 
 from src.api.auth import router as auth_router
+from src.api.biller_routes import router as billers_router
 from src.api.verification import router as verification_router
+from src.integrations.errors import BillerIntegrationError
 from src.payments.errors import register_exception_handlers
 from src.payments.router import router as payments_router
 
