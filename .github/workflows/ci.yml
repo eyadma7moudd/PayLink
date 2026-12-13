@@ -11,6 +11,11 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    env:
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/paylink_test"
+      JWT_SECRET_KEY: "ci-test-secret-key-not-for-production"
+      OTP_SECRET_KEY: "ci-test-otp-secret"
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
