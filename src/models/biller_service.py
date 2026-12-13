@@ -8,8 +8,8 @@ from sqlalchemy import (
     ForeignKey,
     Numeric,
     String,
-    Uuid,
     UniqueConstraint,
+    Uuid,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
