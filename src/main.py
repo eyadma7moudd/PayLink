@@ -6,7 +6,6 @@ from swagger_ui_bundle import swagger_ui_path
 
 from src.api.auth import router as auth_router
 from src.api.verification import router as verification_router
-
 from src.payments.errors import register_exception_handlers
 from src.payments.router import router as payments_router
 
