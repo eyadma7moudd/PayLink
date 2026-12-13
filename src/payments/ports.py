@@ -143,3 +143,13 @@ class PaymentRepository(Protocol):
         ...
 
     def commit(self) -> None: ...
+    
+    def get_history(self, payment_id: UUID) -> list[PaymentStateHistory]:
+        """Ordered by changed_at."""
+        ...
+
+    def list_for_customer(
+        self, customer_id: UUID, limit: int, offset: int
+    ) -> list[Payment]:
+        """Newest first."""
+        ...

@@ -8,3 +8,7 @@ httpx
 ruff
 alembic
 pytest-cov
+argon2-cffi
+email-validator
+PyJWT
+swagger-ui-bundle

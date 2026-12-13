@@ -4,8 +4,8 @@ from uuid import uuid4
 
 import pytest
 
-from src.payments.fraud.handlers import FraudContext, build_fraud_chain
-from src.payments.fraud.limits import FraudLimits
+from src.fraud.handlers import FraudContext, build_fraud_chain
+from src.fraud.limits import FraudLimits
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 chain = build_fraud_chain()
