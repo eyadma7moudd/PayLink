@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 
+from src.fraud.limits import FraudLimits
 from src.models.payment import Payment
 from src.payments.dependencies import (
     ADMIN,
@@ -17,7 +18,6 @@ from src.payments.dependencies import (
     get_refund_service,
     require_roles,
 )
-from src.payments.fraud.limits import FraudLimits
 from src.payments.ports import PaymentRepository
 from src.payments.refunds.service import RefundService
 from src.payments.schemas import (

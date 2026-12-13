@@ -1,7 +1,7 @@
-from src.payments.fraud.handlers.account_blocked import AccountBlockedHandler
-from src.payments.fraud.handlers.daily_limit import DailyLimitHandler
-from src.payments.fraud.handlers.payment_limits import PaymentLimitsHandler
-from src.payments.fraud.handlers.velocity import VelocityHandler
+from src.fraud.handlers.account_blocked import AccountBlockedHandler
+from src.fraud.handlers.daily_limit import DailyLimitHandler
+from src.fraud.handlers.payment_limits import PaymentLimitsHandler
+from src.fraud.handlers.velocity import VelocityHandler
 
 
 def build_fraud_chain() -> AccountBlockedHandler:

@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException
 
-from src.payments.fraud.limits import FraudLimits
+from src.fraud.limits import FraudLimits
 from src.payments.ports import PaymentRepository
 from src.payments.refunds.service import RefundService
 from src.payments.service import PaymentService
