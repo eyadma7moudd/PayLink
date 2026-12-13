@@ -1,4 +1,11 @@
+
 from fastapi import FastAPI
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.staticfiles import StaticFiles
+from swagger_ui_bundle import swagger_ui_path
+
+from src.api.auth import router as auth_router
+from src.api.verification import router as verification_router
 
 from src.payments.errors import register_exception_handlers
 from src.payments.router import router as payments_router
@@ -7,11 +14,37 @@ app = FastAPI(
     title="PayLink API",
     description="Digital Wallet and Bill Payment System",
     version="1.0.0",
+    docs_url=None,
+    redoc_url=None,
 )
+
+app.openapi_version = "3.0.3"
+
+app.mount(
+    "/static",
+    StaticFiles(directory=str(swagger_ui_path)),
+    name="static",
+)
+
+
+@app.get("/docs", include_in_schema=False)
+def custom_swagger_ui():
+    return get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title=f"{app.title} - Swagger UI",
+        swagger_js_url="/static/swagger-ui-bundle.js",
+        swagger_css_url="/static/swagger-ui.css",
+    )
+
 
 app.include_router(payments_router)
 register_exception_handlers(app)
 
+
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
+
+
+app.include_router(auth_router)
+app.include_router(verification_router)

@@ -18,3 +18,10 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
+
+# Test Coverage
+.coverage
+htmlcov/
+
+# Ruff
+.ruff_cache/
