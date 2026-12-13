@@ -3,10 +3,10 @@ from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
-from src.models.payment import Payment
-from src.payments.states.base import PaymentStateName
 
+from src.models.payment import Payment
 from src.models.wallet import Wallet
+from src.payments.states.base import PaymentStateName
 from src.services.commission_service import create_agent_commission
 
 
