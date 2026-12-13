@@ -4,10 +4,10 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
+from src.fraud.handlers import FraudContext, FraudResult, build_fraud_chain
+from src.fraud.limits import FraudLimits
 from src.models.payment import Payment
 from src.payments.events import PaymentCompleted, PaymentFailed
-from src.payments.fraud.handlers import FraudContext, FraudResult, build_fraud_chain
-from src.payments.fraud.limits import FraudLimits
 from src.payments.idempotency import IdempotencyService, hash_request
 from src.payments.lifecycle import apply_event, new_payment
 from src.payments.ports import (

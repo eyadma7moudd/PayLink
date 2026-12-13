@@ -1,4 +1,4 @@
-from src.payments.fraud.handlers.base import FraudContext, FraudHandler, FraudResult
+from src.fraud.handlers.base import FraudContext, FraudHandler, FraudResult
 
 
 class PaymentLimitsHandler(FraudHandler):
