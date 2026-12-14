@@ -49,6 +49,15 @@ class SqlAlchemyBillerServiceRepository:
     def get(self, service_id: UUID) -> BillerService | None:
         return self._session.get(BillerService, service_id)
 
+    def get_by_code(
+        self, biller_id: UUID, code: str
+    ) -> BillerService | None:
+        statement = select(BillerService).where(
+            BillerService.biller_id == biller_id,
+            BillerService.code == code,
+        )
+        return self._session.scalar(statement)
+
     def list_active(self, biller_id: UUID | None = None) -> list[BillerService]:
         conditions = [BillerService.is_active.is_(True)]
         if biller_id is not None:
@@ -93,6 +102,9 @@ class SqlAlchemyCallbackLogRepository:
         self._session = session
 
     def add(self, callback: CallbackLog) -> None:
+        self._session.add(callback)
+
+    def save(self, callback: CallbackLog) -> None:
         self._session.add(callback)
 
     def find_by_provider_callback_id(

@@ -5,7 +5,7 @@ database session or a specific fee implementation. This keeps the catalog
 module isolated from the other members' application services.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -28,6 +28,7 @@ from src.billers.repositories import (
 )
 from src.integrations.adapters.base import BillerAdapter
 from src.integrations.errors import BillerValidationError
+from src.integrations.factory import require_supported_adapter
 from src.models.bill_inquiry import BillInquiry
 from src.models.biller import Biller
 from src.models.biller_service import BillerService
@@ -42,6 +43,14 @@ class BillerServiceNotFoundError(LookupError):
 
 
 class InactiveBillerError(ValueError):
+    pass
+
+
+class DuplicateBillerError(ValueError):
+    pass
+
+
+class DuplicateBillerServiceError(ValueError):
     pass
 
 
@@ -82,6 +91,8 @@ class BillerCatalogService:
         fee_calculator: FeeCalculator,
         inquiry_ttl: timedelta,
         valid_inquiry_status: str = "VALID",
+        commit: Callable[[], None] | None = None,
+        rollback: Callable[[], None] | None = None,
     ) -> None:
         if inquiry_ttl <= timedelta(0):
             raise ValueError("inquiry_ttl must be positive")
@@ -93,6 +104,14 @@ class BillerCatalogService:
         self._fee_calculator = fee_calculator
         self._inquiry_ttl = inquiry_ttl
         self._valid_inquiry_status = valid_inquiry_status
+        self._commit = commit or (lambda: None)
+        self._rollback = rollback or (lambda: None)
+
+    def commit(self) -> None:
+        self._commit()
+
+    def rollback(self) -> None:
+        self._rollback()
 
     def list_active_billers(self) -> list[BillerView]:
         return [self._to_biller_view(biller) for biller in self._billers.list_active()]
@@ -113,14 +132,18 @@ class BillerCatalogService:
     ) -> BillerView:
         self._validate_text(code, "code")
         self._validate_text(name, "name")
-        self._validate_text(protocol, "protocol")
         self._validate_text(base_url, "base_url")
+        normalized_code = code.strip().upper()
+        normalized_protocol = self._normalize_protocol(protocol)
+        get_by_code = getattr(self._billers, "get_by_code", None)
+        if get_by_code is not None and get_by_code(normalized_code) is not None:
+            raise DuplicateBillerError(normalized_code)
 
         biller = Biller(
             id=uuid4(),
-            code=code.strip().upper(),
+            code=normalized_code,
             name=name.strip(),
-            protocol=protocol.strip().upper(),
+            protocol=normalized_protocol,
             base_url=base_url.strip(),
             is_active=True,
         )
@@ -140,10 +163,10 @@ class BillerCatalogService:
             raise BillerNotFoundError(str(biller_id))
 
         self._validate_text(name, "name")
-        self._validate_text(protocol, "protocol")
         self._validate_text(base_url, "base_url")
+        normalized_protocol = self._normalize_protocol(protocol)
         biller.name = name.strip()
-        biller.protocol = protocol.strip().upper()
+        biller.protocol = normalized_protocol
         biller.base_url = base_url.strip()
         self._billers.save(biller)
         return self._to_biller_view(biller)
@@ -173,10 +196,17 @@ class BillerCatalogService:
         self._validate_service_values(
             code, name, service_type, required_fields, min_amount, max_amount
         )
+        normalized_code = code.strip().upper()
+        get_by_code = getattr(self._services, "get_by_code", None)
+        if (
+            get_by_code is not None
+            and get_by_code(biller_id, normalized_code) is not None
+        ):
+            raise DuplicateBillerServiceError(normalized_code)
         service = BillerService(
             id=uuid4(),
             biller_id=biller_id,
-            code=code.strip().upper(),
+            code=normalized_code,
             name=name.strip(),
             service_type=service_type.strip().upper(),
             required_fields=list(required_fields),
@@ -248,7 +278,9 @@ class BillerCatalogService:
         validate_required_fields(service_view.required_fields, input_values)
 
         current_time = now or datetime.now(UTC)
-        adapter = self._adapter_resolver.get_adapter(self._to_biller_view(biller))
+        adapter = require_supported_adapter(
+            self._adapter_resolver, self._to_biller_view(biller)
+        )
         result = adapter.inquire(
             InquiryRequest(
                 customer_id=customer_id,
@@ -330,6 +362,16 @@ class BillerCatalogService:
     def _validate_text(value: str, field_name: str) -> None:
         if not value or not value.strip():
             raise BillerValidationError(f"{field_name} is required")
+
+    @staticmethod
+    def _normalize_protocol(protocol: str | BillerProtocol) -> str:
+        value = protocol.value if isinstance(protocol, BillerProtocol) else protocol
+        try:
+            return BillerProtocol(value.strip().upper()).value
+        except ValueError as exc:
+            raise BillerValidationError(
+                f"Unsupported biller protocol: {value}"
+            ) from exc
 
     @classmethod
     def _validate_service_values(

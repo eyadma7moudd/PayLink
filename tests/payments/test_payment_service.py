@@ -205,8 +205,8 @@ def test_insufficient_funds_rejects_without_calling_biller():
     assert h.repo.states_of(payment.id) == ["Initiated", "Rejected"]
 
 
-# ---------- biller outcomes ----------
-def test_biller_refusal_releases_hold_and_refunds():
+# ---------- hard case #3 ----------
+def test_hard_case_3_biller_refusal_releases_hold_with_clear_reason():
     refused = BillerResult(BillerStatus.REFUSED, reason="Meter number not found")
     h = Harness(billers=FakeBillers(result=refused))
 
@@ -269,7 +269,8 @@ def test_late_confirmation_completes_unknown_payment():
     assert [type(e) for e in h.publisher.events] == [PaymentCompleted]
 
 
-def test_duplicate_callback_is_ignored():
+# ---------- hard case #6 payment transition ----------
+def test_hard_case_6_duplicate_callback_completes_payment_once():
     accepted = BillerResult(BillerStatus.ACCEPTED, biller_reference="TU-1")
     h = Harness(billers=FakeBillers(result=accepted))
     payment = h.pay()

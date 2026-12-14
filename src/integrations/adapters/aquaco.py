@@ -18,7 +18,15 @@ from src.integrations.errors import (
     BillerUnavailableError,
     BillerValidationError,
 )
-from src.payments.ports import BillerPayRequest, BillerResult, BillerStatus
+from src.payments.ports import (
+    BillerPayRequest,
+    BillerResult,
+    BillerStatus,
+    BillerTimeoutError,
+)
+
+SOAP_NAMESPACE = "http://schemas.xmlsoap.org/soap/envelope/"
+ET.register_namespace("soap", SOAP_NAMESPACE)
 
 
 class AquaCoTransport(Protocol):
@@ -46,6 +54,13 @@ class AquaCoAdapter(BillerAdapter):
         self._base_url = base_url.rstrip("/")
         self._transport = transport
         self._timeout_seconds = timeout_seconds
+
+    def with_base_url(self, base_url: str) -> "AquaCoAdapter":
+        return AquaCoAdapter(
+            base_url=base_url,
+            transport=self._transport,
+            timeout_seconds=self._timeout_seconds,
+        )
 
     def inquire(self, request: InquiryRequest) -> InquiryResult:
         meter_number = request.input_values.get("meter_number", "").strip()
@@ -113,7 +128,7 @@ class AquaCoAdapter(BillerAdapter):
                 timeout=self._timeout_seconds,
             )
         except TimeoutError as exc:
-            raise BillerUnavailableError("AquaCo request timed out") from exc
+            raise BillerTimeoutError("AquaCo request timed out") from exc
         except OSError as exc:
             raise BillerUnavailableError("AquaCo is unavailable") from exc
 
@@ -124,8 +139,8 @@ class AquaCoAdapter(BillerAdapter):
 
     @staticmethod
     def _envelope(action: str, fields: Mapping[str, object]) -> str:
-        envelope = ET.Element("soap:Envelope")
-        body = ET.SubElement(envelope, "soap:Body")
+        envelope = ET.Element(f"{{{SOAP_NAMESPACE}}}Envelope")
+        body = ET.SubElement(envelope, f"{{{SOAP_NAMESPACE}}}Body")
         request = ET.SubElement(body, action)
         for key, value in fields.items():
             if isinstance(value, ET.Element):

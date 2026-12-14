@@ -5,8 +5,8 @@ import pytest
 
 from src.billers.contracts import BillerServiceView, InquiryRequest
 from src.integrations.adapters.aquaco import AquaCoAdapter
-from src.integrations.errors import BillerProtocolError, BillerUnavailableError
-from src.payments.ports import BillerPayRequest, BillerStatus
+from src.integrations.errors import BillerProtocolError
+from src.payments.ports import BillerPayRequest, BillerStatus, BillerTimeoutError
 
 
 class FakeTransport:
@@ -85,7 +85,7 @@ def test_invalid_xml_raises_protocol_error():
 
 
 def test_timeout_becomes_unavailable_error():
-    with pytest.raises(BillerUnavailableError):
+    with pytest.raises(BillerTimeoutError):
         make_adapter(FakeTransport(error=TimeoutError())).pay(
             BillerPayRequest("PL-1", uuid4(), Decimal("20.00"), {})
         )

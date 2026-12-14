@@ -7,10 +7,9 @@ from src.billers.contracts import BillerServiceView, InquiryRequest
 from src.integrations.adapters.electroco import ElectroCoAdapter
 from src.integrations.errors import (
     BillerProtocolError,
-    BillerUnavailableError,
     BillerValidationError,
 )
-from src.payments.ports import BillerPayRequest, BillerStatus
+from src.payments.ports import BillerPayRequest, BillerStatus, BillerTimeoutError
 
 
 class FakeTransport:
@@ -115,7 +114,7 @@ def test_missing_meter_number_is_rejected():
 
 
 def test_timeout_becomes_unavailable_error():
-    with pytest.raises(BillerUnavailableError):
+    with pytest.raises(BillerTimeoutError):
         make_adapter(FakeTransport(error=TimeoutError())).pay(
             BillerPayRequest(
                 reference="PL-1",

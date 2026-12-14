@@ -26,6 +26,7 @@ def build_biller_adapters(settings: Settings) -> dict:
         "TOPUPNET": TopUpNetAdapter(
             base_url=settings.TOPUPNET_BASE_URL,
             api_key=settings.TOPUPNET_API_KEY,
+            callback_base_url=settings.TOPUPNET_CALLBACK_BASE_URL,
             transport=json_transport,
         ),
     }

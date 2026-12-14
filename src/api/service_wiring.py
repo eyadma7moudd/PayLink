@@ -60,8 +60,15 @@ def build_biller_services(
             adapter_resolver=factory,
             fee_calculator=fee_calculator,
             inquiry_ttl=inquiry_ttl,
+            commit=session.commit,
+            rollback=session.rollback,
         ),
-        callbacks=TopUpNetCallbackService(logs=logs, payments=payment_callbacks),
+        callbacks=TopUpNetCallbackService(
+            logs=logs,
+            payments=payment_callbacks,
+            commit=session.commit,
+            rollback=session.rollback,
+        ),
     )
 
 

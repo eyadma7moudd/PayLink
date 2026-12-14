@@ -32,6 +32,9 @@ class BillerServiceRepository(Protocol):
     def get(self, service_id: UUID) -> BillerService | None:
         ...
 
+    def get_by_code(self, biller_id: UUID, code: str) -> BillerService | None:
+        ...
+
     def list_active(self, biller_id: UUID | None = None) -> list[BillerService]:
         ...
 
@@ -60,6 +63,9 @@ class BillInquiryRepository(Protocol):
 
 class CallbackLogRepository(Protocol):
     def add(self, callback: CallbackLog) -> None:
+        ...
+
+    def save(self, callback: CallbackLog) -> None:
         ...
 
     def find_by_provider_callback_id(

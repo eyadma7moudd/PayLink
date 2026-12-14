@@ -12,7 +12,7 @@ from src.billers.contracts import (
     BillerProtocol,
     InquiryResult,
 )
-from src.integrations.errors import BillerValidationError
+from src.integrations.errors import BillerValidationError, UnsupportedBillerError
 from src.models.bill_inquiry import BillInquiry
 from src.models.biller import Biller
 from src.models.biller_service import BillerService
@@ -67,6 +67,11 @@ class FakeAdapterResolver:
 
     def get_adapter(self, biller):
         return self.adapter
+
+
+class MissingAdapterResolver:
+    def get_adapter(self, biller):
+        raise KeyError(biller.code)
 
 
 def make_service():
@@ -152,6 +157,18 @@ def test_rejects_inactive_service():
     service.is_active = False
 
     with pytest.raises(InactiveBillerError):
+        service_layer.create_inquiry(
+            customer_id=uuid4(),
+            service_id=service.id,
+            input_values={"meter_number": "123456"},
+        )
+
+
+def test_unknown_adapter_is_normalized_to_supported_biller_error():
+    service_layer, _biller, service, _ = make_service()
+    service_layer._adapter_resolver = MissingAdapterResolver()
+
+    with pytest.raises(UnsupportedBillerError):
         service_layer.create_inquiry(
             customer_id=uuid4(),
             service_id=service.id,

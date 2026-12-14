@@ -14,6 +14,9 @@ and mock-biller implementations.
 - A transport timeout raises `BillerTimeoutError`, which already belongs to
   the payment-facing contract.
 - The biller integration module does not change payment states or wallet balances.
+- The catalog `BillerView.base_url` is the runtime endpoint source of truth.
+  Environment configuration supplies credentials and default adapter clients;
+  the Factory applies the stored catalog URL when resolving an adapter.
 
 ## Catalog views
 

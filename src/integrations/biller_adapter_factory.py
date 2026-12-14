@@ -16,4 +16,8 @@ class DefaultBillerAdapterFactory(BillerAdapterFactory):
         }
 
     def get_adapter(self, biller: BillerView) -> BillerAdapter:
-        return self._adapters[biller.code.strip().upper()]
+        adapter = self._adapters[biller.code.strip().upper()]
+        with_base_url = getattr(adapter, "with_base_url", None)
+        if callable(with_base_url):
+            return with_base_url(biller.base_url)
+        return adapter
