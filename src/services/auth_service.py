@@ -8,6 +8,7 @@ from src.core.token import create_access_token
 from src.models.user import User
 from src.schemas.auth import LoginRequest, RegisterRequest
 from src.services.otp_service import create_otp, verify_user_otp
+from src.services.wallet_service import create_wallet
 
 
 def register_user(db: Session, data: RegisterRequest) -> tuple[User, str]:
@@ -34,6 +35,7 @@ def register_user(db: Session, data: RegisterRequest) -> tuple[User, str]:
 
     db.add(user)
     db.flush()
+    create_wallet(db, user.id)
 
     # 3. Generate and store an OTP for phone verification.
     otp = create_otp(db, user.id)

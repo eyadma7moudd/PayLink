@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 
 from src.models.user import User
+from src.models.wallet import Wallet
 from src.schemas.auth import LoginRequest, RegisterRequest
 from src.services.auth_service import (
     login_user,
@@ -28,6 +29,14 @@ def test_register_user_success(mock_hash, mock_otp, registration_data):
     db = MagicMock()
     db.scalar.return_value = None
 
+    user_id = uuid4()
+
+    def assign_user_id(*args, **kwargs):
+        user = db.add.call_args.args[0]
+        user.id = user_id
+
+    db.flush.side_effect = assign_user_id
+
     user, otp = register_user(db, registration_data)
 
     assert isinstance(user, User)
@@ -40,7 +49,15 @@ def test_register_user_success(mock_hash, mock_otp, registration_data):
     assert user.verification_level == "BASIC"
     assert otp == "123456"
 
-    db.add.assert_called_once_with(user)
+    assert db.add.call_count == 2
+
+    added_user = db.add.call_args_list[0].args[0]
+    added_wallet = db.add.call_args_list[1].args[0]
+
+    assert added_user is user
+    assert isinstance(added_wallet, Wallet)
+    assert added_wallet.user_id == user_id
+    assert added_wallet.currency == "EGP"
     db.flush.assert_called_once()
     mock_hash.assert_called_once_with("StrongPassword123")
     mock_otp.assert_called_once_with(db, user.id)

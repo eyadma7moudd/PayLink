@@ -269,3 +269,20 @@ def capture_funds(
     db.flush()
 
     return hold
+
+
+def get_wallet_history(
+    db: Session,
+    wallet_id: UUID,
+    limit: int = 20,
+    offset: int = 0,
+) -> list[LedgerEntry]:
+    statement = (
+        select(LedgerEntry)
+        .where(LedgerEntry.wallet_id == wallet_id)
+        .order_by(LedgerEntry.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+
+    return list(db.scalars(statement).all())
