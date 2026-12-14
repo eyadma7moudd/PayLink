@@ -1,3 +1,7 @@
+from src.models.bill_inquiry import BillInquiry
+from src.models.biller import Biller
+from src.models.biller_service import BillerService
+from src.models.callback_log import CallbackLog
 from src.models.commission import Commission
 from src.models.fee_rule import FeeRule
 from src.models.hold import Hold
@@ -14,6 +18,10 @@ from src.models.verification_request import VerificationRequest
 from src.models.wallet import Wallet
 
 __all__ = [
+    "BillInquiry",
+    "Biller",
+    "BillerService",
+    "CallbackLog",
     "Commission",
     "FeeRule",
     "Hold",

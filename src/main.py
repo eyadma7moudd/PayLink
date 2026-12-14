@@ -1,11 +1,14 @@
-
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import SQLAlchemyError
 from swagger_ui_bundle import swagger_ui_path
 
 from src.api.auth import router as auth_router
+from src.api.biller_routes import router as billers_router
 from src.api.verification import router as verification_router
+from src.integrations.errors import BillerIntegrationError
 from src.payments.errors import register_exception_handlers
 from src.payments.router import router as payments_router
 
@@ -26,6 +29,29 @@ app.mount(
 )
 
 
+@app.exception_handler(BillerIntegrationError)
+async def biller_integration_error_handler(
+    request: Request,
+    exc: BillerIntegrationError,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=502,
+        content={"detail": str(exc), "type": "biller_integration_error"},
+    )
+
+
+@app.exception_handler(SQLAlchemyError)
+async def database_error_handler(
+    request: Request,
+    exc: SQLAlchemyError,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": "Database service is temporarily unavailable",
+            "type": "database_unavailable",
+        },
+    )
 @app.get("/docs", include_in_schema=False)
 def custom_swagger_ui():
     return get_swagger_ui_html(
@@ -45,5 +71,6 @@ def health_check():
     return {"status": "ok"}
 
 
+app.include_router(billers_router)
 app.include_router(auth_router)
 app.include_router(verification_router)
