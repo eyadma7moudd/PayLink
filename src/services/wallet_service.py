@@ -33,3 +33,11 @@ def has_sufficient_balance(
     balances = get_wallet_balance(db, wallet.id)
 
     return balances["available_balance"] >= amount
+
+def create_wallet(db: Session, user_id: UUID) -> Wallet:
+    wallet = Wallet(
+        user_id=user_id,
+        currency="EGP",
+    )
+    db.add(wallet)
+    return wallet

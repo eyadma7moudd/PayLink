@@ -1,9 +1,19 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import Column, MetaData, Numeric, String, Table, Uuid, create_engine
+from sqlalchemy import (
+    Column,
+    DateTime,
+    MetaData,
+    Numeric,
+    String,
+    Table,
+    Uuid,
+    create_engine,
+)
 from sqlalchemy.orm import Session
 
 from src.models.ledger_entry import LedgerEntry
@@ -11,6 +21,7 @@ from src.models.top_up import TopUp
 from src.services.ledger_service import (
     capture_funds,
     get_wallet_balance,
+    get_wallet_history,
     hold_funds,
     record_entry,
     record_top_up,
@@ -28,14 +39,24 @@ def create_test_db():
         metadata,
         Column("id", Uuid(as_uuid=True), primary_key=True),
         Column("wallet_id", Uuid(as_uuid=True), nullable=False),
+        Column("payment_id", Uuid(as_uuid=True), nullable=True),
+        Column("hold_id", Uuid(as_uuid=True), nullable=True),
+        Column("top_up_id", Uuid(as_uuid=True), nullable=True),
+        Column("reference", String(50), nullable=False, default="TEST-REF"),
+        Column("entry_type", String(20), nullable=False, default="TEST"),
         Column("bucket", String(10), nullable=False),
         Column("amount", Numeric(12, 2), nullable=False),
+        Column(
+            "created_at",
+            DateTime(timezone=True),
+            nullable=False,
+            default=lambda: datetime.now(UTC),
+        ),
     )
 
     metadata.create_all(engine)
 
     return engine, ledger_entries
-
 
 def test_empty_wallet_returns_zero_balances():
     engine, _ = create_test_db()
@@ -216,6 +237,148 @@ def test_wallet_balance_after_release():
     finally:
         engine.dispose()
 
+def test_get_wallet_history_returns_only_wallet_entries():
+    engine, ledger_entries = create_test_db()
+
+    try:
+        wallet_id = uuid4()
+        another_wallet_id = uuid4()
+
+        entries = [
+            {
+                "id": uuid4(),
+                "wallet_id": wallet_id,
+                "bucket": "AVAILABLE",
+                "amount": Decimal("100.00"),
+                "created_at": datetime(2026, 1, 1, tzinfo=UTC),
+            },
+            {
+                "id": uuid4(),
+                "wallet_id": another_wallet_id,
+                "bucket": "AVAILABLE",
+                "amount": Decimal("200.00"),
+                "created_at": datetime(2026, 1, 2, tzinfo=UTC),
+            },
+        ]
+
+        with engine.begin() as connection:
+            connection.execute(ledger_entries.insert(), entries)
+
+        with Session(engine) as db:
+            result = get_wallet_history(db, wallet_id)
+
+        assert len(result) == 1
+        assert result[0].wallet_id == wallet_id
+
+    finally:
+        engine.dispose()
+
+
+def test_get_wallet_history_returns_newest_first():
+    engine, ledger_entries = create_test_db()
+
+    try:
+        wallet_id = uuid4()
+
+        oldest_id = uuid4()
+        middle_id = uuid4()
+        newest_id = uuid4()
+
+        entries = [
+            {
+                "id": oldest_id,
+                "wallet_id": wallet_id,
+                "bucket": "AVAILABLE",
+                "amount": Decimal("100.00"),
+                "created_at": datetime(2026, 1, 1, tzinfo=UTC),
+            },
+            {
+                "id": middle_id,
+                "wallet_id": wallet_id,
+                "bucket": "AVAILABLE",
+                "amount": Decimal("200.00"),
+                "created_at": datetime(2026, 1, 2, tzinfo=UTC),
+            },
+            {
+                "id": newest_id,
+                "wallet_id": wallet_id,
+                "bucket": "AVAILABLE",
+                "amount": Decimal("300.00"),
+                "created_at": datetime(2026, 1, 3, tzinfo=UTC),
+            },
+        ]
+
+        with engine.begin() as connection:
+            connection.execute(ledger_entries.insert(), entries)
+
+        with Session(engine) as db:
+            result = get_wallet_history(db, wallet_id)
+
+        assert [entry.id for entry in result] == [
+            newest_id,
+            middle_id,
+            oldest_id,
+        ]
+
+    finally:
+        engine.dispose()
+
+
+def test_get_wallet_history_applies_limit_and_offset():
+    engine, ledger_entries = create_test_db()
+
+    try:
+        wallet_id = uuid4()
+
+        entry_ids = [uuid4() for _ in range(5)]
+
+        entries = [
+            {
+                "id": entry_ids[index],
+                "wallet_id": wallet_id,
+                "bucket": "AVAILABLE",
+                "amount": Decimal("100.00"),
+                "created_at": datetime(
+                    2026, 1, index + 1, tzinfo=UTC
+                ),
+            }
+            for index in range(5)
+        ]
+
+        with engine.begin() as connection:
+            connection.execute(ledger_entries.insert(), entries)
+
+        with Session(engine) as db:
+            result = get_wallet_history(
+                db,
+                wallet_id,
+                limit=2,
+                offset=1,
+            )
+
+        assert len(result) == 2
+        assert [entry.id for entry in result] == [
+            entry_ids[3],
+            entry_ids[2],
+        ]
+
+    finally:
+        engine.dispose()
+
+
+def test_get_wallet_history_returns_empty_list():
+    engine, _ = create_test_db()
+
+    try:
+        wallet_id = uuid4()
+
+        with Session(engine) as db:
+            result = get_wallet_history(db, wallet_id)
+
+        assert result == []
+
+    finally:
+        engine.dispose()
 
 def test_record_entry_adds_ledger_entry_to_session():
     db = MagicMock()

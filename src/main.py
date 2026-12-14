@@ -8,6 +8,7 @@ from swagger_ui_bundle import swagger_ui_path
 from src.api.auth import router as auth_router
 from src.api.biller_routes import router as billers_router
 from src.api.verification import router as verification_router
+from src.api.wallet import router as wallet_router
 from src.integrations.errors import BillerIntegrationError
 from src.payments.errors import register_exception_handlers
 from src.payments.router import router as payments_router
@@ -74,3 +75,4 @@ def health_check():
 app.include_router(billers_router)
 app.include_router(auth_router)
 app.include_router(verification_router)
+app.include_router(wallet_router)
