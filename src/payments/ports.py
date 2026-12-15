@@ -113,7 +113,7 @@ class AccountPort(Protocol):
     def block_until(self, customer_id: UUID, until: datetime) -> None: ...
 
 
-# ---------------- events and persistence (mine) ----------------
+# ---------------- events and persistence (payments module) ----------------
 class EventPublisher(Protocol):
     def publish(self, event: object) -> None: ...
 

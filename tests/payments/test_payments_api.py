@@ -1,10 +1,12 @@
 from decimal import Decimal
 from types import SimpleNamespace
-from uuid import uuid4
+from typing import Annotated
+from uuid import UUID, uuid4
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
 
+from src.api.dependencies import get_current_user
 from src.payments.dependencies import (
     get_payment_repository,
     get_payment_service,
@@ -16,6 +18,15 @@ from src.payments.refunds.service import RefundService
 from src.payments.router import router
 from tests.payments.fakes import FakeBillers, FakeRefundRepo, FakeRefundWallet
 from tests.payments.test_payment_service import NOW, Harness
+
+
+def fake_current_user(
+    x_user_id: Annotated[str | None, Header()] = None,
+    x_user_role: Annotated[str | None, Header()] = None,
+):
+    if not x_user_id or not x_user_role:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return SimpleNamespace(id=UUID(x_user_id), role=x_user_role.upper())
 
 
 def make_api(**harness_kwargs):
@@ -30,6 +41,7 @@ def make_api(**harness_kwargs):
     app = FastAPI()
     app.include_router(router)
     register_exception_handlers(app)
+    app.dependency_overrides[get_current_user] = fake_current_user
     app.dependency_overrides[get_payment_service] = lambda: h.service
     app.dependency_overrides[get_refund_service] = lambda: refunds
     app.dependency_overrides[get_payment_repository] = lambda: h.repo
