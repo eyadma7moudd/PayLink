@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 from src.models.commission import Commission
 from src.models.payment import Payment
 from src.models.wallet import Wallet
+from src.payments.event_dispatch import queue_event
 from src.payments.states.base import PaymentStateName
+from src.payments.wallet_events import CommissionCredited
 from src.services.ledger_service import record_entry
 
 COMMISSION_RATE = Decimal("0.40")
@@ -88,6 +90,17 @@ def create_agent_commission(
         bucket="AVAILABLE",
         amount=commission_amount,
         payment_id=payment.id,
+    )
+
+    queue_event(
+        db,
+        CommissionCredited(
+            wallet_id=wallet.id,
+            amount=commission_amount,
+            occurred_at=datetime.now(UTC),
+            payment_id=payment.id,
+            agent_id=payment.agent_id,
+        ),
     )
 
     return commission
