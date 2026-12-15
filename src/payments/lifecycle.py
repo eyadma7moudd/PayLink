@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -43,6 +44,7 @@ def new_payment(
         from_state=None,
         to_state=PaymentStateName.INITIATED.value,
         event="CREATED",
+        changed_at=datetime.now(UTC),
     )
 
     return payment, history
@@ -65,4 +67,5 @@ def apply_event(payment: Payment, event: PaymentEvent) -> PaymentStateHistory:
         from_state=current.value,
         to_state=target.value,
         event=event.value,
+        changed_at=datetime.now(UTC),
     )

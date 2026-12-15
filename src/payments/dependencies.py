@@ -1,37 +1,39 @@
-from dataclasses import dataclass
+from functools import lru_cache
 from typing import Annotated
-from uuid import UUID
 
-from fastapi import Depends, Header, HTTPException
+from fastapi import Depends, HTTPException, Request
+from sqlalchemy.orm import Session
 
+from src.api.adapter_configuration import build_biller_adapters
+from src.api.dependencies import get_current_user  # JWT authentication
+from src.billers.biller_repositories import SqlAlchemyCallbackLogRepository
+from src.core.config import settings
+from src.db.session import get_db
 from src.fraud.limits import FraudLimits
-from src.payments.ports import PaymentRepository
+from src.integrations.topupnet_callback_service import TopUpNetCallbackService
+from src.models.user import User as CurrentUser
+from src.payments.adapters import (
+    BillInquiryAdapter,
+    LedgerWalletAdapter,
+    LoggingEventPublisher,
+    RoutingBillerGateway,
+    UserAccountAdapter,
+)
+from src.payments.idempotency import IdempotencyService
 from src.payments.refunds.service import RefundService
 from src.payments.service import PaymentService
+from src.payments.sql_repositories import (
+    SqlIdempotencyRepository,
+    SqlPaymentRepository,
+    SqlRefundRepository,
+)
 
 CUSTOMER = "CUSTOMER"
 AGENT = "AGENT"
 SUPPORT = "SUPPORT"
 ADMIN = "ADMIN"
 
-
-@dataclass(frozen=True)
-class CurrentUser:
-    id: UUID
-    role: str
-
-
-def get_current_user(
-    x_user_id: Annotated[str | None, Header()] = None,
-    x_user_role: Annotated[str | None, Header()] = None,
-) -> CurrentUser:
-    """TEMPORARY: replaced by real authentication from the accounts module (M1)."""
-    if not x_user_id or not x_user_role:
-        raise HTTPException(status_code=401, detail="Authentication required")
-    try:
-        return CurrentUser(id=UUID(x_user_id), role=x_user_role.upper())
-    except ValueError:
-        raise HTTPException(status_code=401, detail="Invalid user id") from None
+DbSession = Annotated[Session, Depends(get_db)]
 
 
 def require_roles(*roles: str):
@@ -45,16 +47,48 @@ def require_roles(*roles: str):
     return checker
 
 
-def get_payment_service() -> PaymentService:
-    raise HTTPException(status_code=503, detail="Payment service is not configured yet")
+@lru_cache
+def get_biller_adapters() -> dict:
+    return build_biller_adapters(settings)
 
 
-def get_refund_service() -> RefundService:
-    raise HTTPException(status_code=503, detail="Refund service is not configured yet")
+def get_payment_repository(db: DbSession) -> SqlPaymentRepository:
+    return SqlPaymentRepository(db)
 
 
-def get_payment_repository() -> PaymentRepository:
-    raise HTTPException(status_code=503, detail="Database is not configured yet")
+def get_payment_service(db: DbSession) -> PaymentService:
+    return PaymentService(
+        repository=SqlPaymentRepository(db),
+        idempotency=IdempotencyService(SqlIdempotencyRepository(db)),
+        inquiries=BillInquiryAdapter(db),
+        accounts=UserAccountAdapter(db),
+        wallet=LedgerWalletAdapter(db),
+        billers=RoutingBillerGateway(db, get_biller_adapters()),
+        publisher=LoggingEventPublisher(), # TODO(broker): broker publisher
+    )
+
+
+def get_refund_service(db: DbSession) -> RefundService:
+    return RefundService(
+        payments=SqlPaymentRepository(db),
+        refunds=SqlRefundRepository(db),
+        wallet=LedgerWalletAdapter(db),
+    )
+
+def get_topupnet_callback_service(
+    request: Request, db: DbSession
+) -> TopUpNetCallbackService:
+    """Callback dependency of the billers module, connected to the real PaymentService."""
+    installed = getattr(request.app.state, "topupnet_callback_service", None)
+    if installed is not None:
+        return installed
+
+    return TopUpNetCallbackService(
+        logs=SqlAlchemyCallbackLogRepository(db),
+        payments=get_payment_service(db),
+        commit=db.commit,
+        rollback=db.rollback,
+    )
 
 
 def get_limits() -> FraudLimits:
