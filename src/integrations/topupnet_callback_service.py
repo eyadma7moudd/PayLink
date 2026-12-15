@@ -1,5 +1,6 @@
 """Duplicate-safe TopUpNet callback handling."""
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Protocol
 
@@ -25,9 +26,13 @@ class TopUpNetCallbackService:
         self,
         logs: CallbackLogRepository,
         payments: PaymentCallbackPort,
+        commit: Callable[[], None] | None = None,
+        rollback: Callable[[], None] | None = None,
     ) -> None:
         self._logs = logs
         self._payments = payments
+        self._commit = commit or (lambda: None)
+        self._rollback = rollback or (lambda: None)
 
     def handle(
         self,
@@ -42,6 +47,9 @@ class TopUpNetCallbackService:
             "TOPUPNET", callback.callback_id
         )
         if duplicate is not None:
+            duplicate.is_duplicate = True
+            self._logs.save(duplicate)
+            self._commit()
             return CallbackAcknowledgement(accepted=True, duplicate=True)
 
         result_status = (
@@ -75,4 +83,5 @@ class TopUpNetCallbackService:
                 received_at=datetime.now(UTC),
             )
         )
+        self._commit()
         return CallbackAcknowledgement(accepted=accepted)

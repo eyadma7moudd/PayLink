@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     AQUACO_BASE_URL: str = "http://localhost:8102"
     TOPUPNET_BASE_URL: str = "http://localhost:8103"
     TOPUPNET_API_KEY: str = ""
+    TOPUPNET_CALLBACK_BASE_URL: str = "http://localhost:8000"
     INQUIRY_TTL_MINUTES: int = 10
     OTP_SECRET_KEY: str | None = None
 

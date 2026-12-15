@@ -4,11 +4,13 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
+from src.api.dependencies import require_admin
 from src.billers.catalog_service import BillerCatalogService
 from src.billers.contracts import BillerProtocol, InquiryResult
 from src.main import app
 from src.models.biller import Biller
 from src.models.biller_service import BillerService
+from src.models.user import User
 
 
 class BillerRepositoryFake:
@@ -20,6 +22,12 @@ class BillerRepositoryFake:
 
     def list_active(self):
         return [self.biller] if self.biller.is_active else []
+
+    def add(self, biller):
+        self.biller = biller
+
+    def save(self, biller):
+        self.biller = biller
 
 
 class ServiceRepositoryFake:
@@ -35,6 +43,12 @@ class ServiceRepositoryFake:
         if biller_id is not None and biller_id != self.service.biller_id:
             return []
         return [self.service]
+
+    def add(self, service):
+        self.service = service
+
+    def save(self, service):
+        self.service = service
 
 
 class InquiryRepositoryFake:
@@ -70,7 +84,7 @@ class CallbackServiceFake:
         return CallbackAcknowledgement(self.accepted, self.duplicate)
 
 
-def configured_client():
+def configured_client(commit_calls=None):
     biller = Biller(
         id=uuid4(),
         code="ELECTROCO",
@@ -97,6 +111,8 @@ def configured_client():
         adapter_resolver=AdapterResolverFake(),
         fee_calculator=lambda *_: Decimal("2.00"),
         inquiry_ttl=timedelta(minutes=10),
+        commit=(lambda: commit_calls.append("commit")) if commit_calls is not None else None,
+        rollback=(lambda: commit_calls.append("rollback")) if commit_calls is not None else None,
     )
     app.state.biller_catalog_service = catalog
     app.state.topupnet_callback_service = CallbackServiceFake()
@@ -173,3 +189,44 @@ def test_topupnet_callback_route_returns_acknowledgement():
 
     assert response.status_code == 200
     assert response.json() == {"accepted": True, "duplicate": False}
+
+
+def test_admin_can_create_biller():
+    commit_calls = []
+    client, _, _ = configured_client(commit_calls)
+    admin = User(id=uuid4(), role="ADMIN")
+    app.dependency_overrides[require_admin] = lambda: admin
+
+    try:
+        response = client.post(
+            "/admin/billers",
+            json={
+                "code": "AQUACO",
+                "name": "AquaCo",
+                "protocol": "SOAP_XML",
+                "base_url": "https://aqua.example",
+            },
+        )
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 201
+    assert response.json()["code"] == "AQUACO"
+    assert commit_calls == ["commit"]
+
+
+def test_admin_routes_require_authentication():
+    client, _, _ = configured_client()
+    app.dependency_overrides.clear()
+
+    response = client.post(
+        "/admin/billers",
+        json={
+            "code": "AQUACO",
+            "name": "AquaCo",
+            "protocol": "SOAP_XML",
+            "base_url": "https://aqua.example",
+        },
+    )
+
+    assert response.status_code == 401

@@ -18,7 +18,12 @@ from src.integrations.errors import (
     BillerUnavailableError,
     BillerValidationError,
 )
-from src.payments.ports import BillerPayRequest, BillerResult, BillerStatus
+from src.payments.ports import (
+    BillerPayRequest,
+    BillerResult,
+    BillerStatus,
+    BillerTimeoutError,
+)
 
 
 class ElectroCoTransport(Protocol):
@@ -60,6 +65,15 @@ class ElectroCoAdapter(BillerAdapter):
         self._signing_secret = signing_secret
         self._transport = transport
         self._timeout_seconds = timeout_seconds
+
+    def with_base_url(self, base_url: str) -> "ElectroCoAdapter":
+        return ElectroCoAdapter(
+            base_url=base_url,
+            api_key=self._api_key,
+            signing_secret=self._signing_secret,
+            transport=self._transport,
+            timeout_seconds=self._timeout_seconds,
+        )
 
     def inquire(self, request: InquiryRequest) -> InquiryResult:
         meter_number = request.input_values.get("meter_number", "").strip()
@@ -122,7 +136,7 @@ class ElectroCoAdapter(BillerAdapter):
                 timeout=self._timeout_seconds,
             )
         except TimeoutError as exc:
-            raise BillerUnavailableError("ElectroCo request timed out") from exc
+            raise BillerTimeoutError("ElectroCo request timed out") from exc
         except OSError as exc:
             raise BillerUnavailableError("ElectroCo is unavailable") from exc
 
@@ -139,7 +153,7 @@ class ElectroCoAdapter(BillerAdapter):
                 timeout=self._timeout_seconds,
             )
         except TimeoutError as exc:
-            raise BillerUnavailableError("ElectroCo request timed out") from exc
+            raise BillerTimeoutError("ElectroCo request timed out") from exc
         except OSError as exc:
             raise BillerUnavailableError("ElectroCo is unavailable") from exc
 

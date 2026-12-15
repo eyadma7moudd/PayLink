@@ -8,6 +8,8 @@ from src.billers.catalog_service import (
     BillerCatalogService,
     BillerNotFoundError,
     BillerServiceNotFoundError,
+    DuplicateBillerError,
+    DuplicateBillerServiceError,
 )
 from src.billers.contracts import BillerProtocol
 from src.integrations.errors import BillerValidationError
@@ -26,6 +28,9 @@ class BillerRepositoryFake:
     def get(self, biller_id):
         return self.items.get(biller_id)
 
+    def get_by_code(self, code):
+        return next((item for item in self.items.values() if item.code == code), None)
+
     def list_active(self):
         return [item for item in self.items.values() if item.is_active]
 
@@ -42,6 +47,16 @@ class ServiceRepositoryFake:
 
     def get(self, service_id):
         return self.items.get(service_id)
+
+    def get_by_code(self, biller_id, code):
+        return next(
+            (
+                item
+                for item in self.items.values()
+                if item.biller_id == biller_id and item.code == code
+            ),
+            None,
+        )
 
     def list_active(self, biller_id=None):
         return [
@@ -252,4 +267,46 @@ def test_empty_management_values_are_rejected():
             name="Biller",
             protocol="REST_JSON",
             base_url="https://example.test",
+        )
+
+
+def test_invalid_protocol_is_rejected():
+    catalog, _, _ = make_catalog()
+
+    with pytest.raises(BillerValidationError, match="Unsupported biller protocol"):
+        catalog.create_biller(
+            code="NEWCO",
+            name="NewCo",
+            protocol="GRPC",
+            base_url="https://new.example",
+        )
+
+
+def test_duplicate_biller_code_is_rejected():
+    existing = make_biller()
+    catalog, _, _ = make_catalog([existing])
+
+    with pytest.raises(DuplicateBillerError):
+        catalog.create_biller(
+            code="old_code",
+            name="Another Biller",
+            protocol="REST_JSON",
+            base_url="https://another.example",
+        )
+
+
+def test_duplicate_service_code_is_rejected_for_same_biller():
+    biller = make_biller()
+    existing = make_service(biller.id)
+    catalog, _, _ = make_catalog([biller], [existing])
+
+    with pytest.raises(DuplicateBillerServiceError):
+        catalog.create_service(
+            biller_id=biller.id,
+            code="water_bill",
+            name="Another water bill",
+            service_type="WATER",
+            required_fields=(),
+            min_amount=Decimal("5.00"),
+            max_amount=Decimal("1000.00"),
         )

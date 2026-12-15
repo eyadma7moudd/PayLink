@@ -10,9 +10,9 @@ from src.billers.contracts import (
     TopUpNetCallback,
 )
 from src.integrations.adapters.topupnet import TopUpNetAdapter
-from src.integrations.errors import BillerProtocolError, BillerUnavailableError
+from src.integrations.errors import BillerProtocolError
 from src.integrations.topupnet_callback_service import TopUpNetCallbackService
-from src.payments.ports import BillerPayRequest, BillerStatus
+from src.payments.ports import BillerPayRequest, BillerStatus, BillerTimeoutError
 
 
 class FakeTransport:
@@ -74,6 +74,22 @@ def test_pay_returns_accepted_for_async_response():
     assert transport.calls[0][3]["paymentReference"] == "PL-1"
 
 
+def test_pay_uses_configured_absolute_callback_url():
+    provider = FakeTransport({"status": "accepted"})
+    adapter = TopUpNetAdapter(
+        "https://topup.example",
+        "key",
+        provider,
+        callback_base_url="https://paylink.example",
+    )
+
+    adapter.pay(BillerPayRequest("PL-1", uuid4(), Decimal("20.00"), {}))
+
+    assert provider.calls[0][3]["callbackUrl"] == (
+        "https://paylink.example/integrations/topupnet/callback"
+    )
+
+
 def test_failed_topup_is_refused():
     transport = FakeTransport({"status": "failed", "reason": "Rejected"})
     request = BillerPayRequest("PL-1", uuid4(), Decimal("20.00"), {})
@@ -85,7 +101,7 @@ def test_failed_topup_is_refused():
 
 
 def test_timeout_is_unavailable():
-    with pytest.raises(BillerUnavailableError):
+    with pytest.raises(BillerTimeoutError):
         make_adapter(FakeTransport(error=TimeoutError())).pay(
             BillerPayRequest("PL-1", uuid4(), Decimal("20.00"), {})
         )
@@ -106,6 +122,9 @@ class FakeLogRepository:
         return self.items.get((provider, callback_id))
 
     def add(self, callback):
+        self.items[(callback.provider, callback.callback_id)] = callback
+
+    def save(self, callback):
         self.items[(callback.provider, callback.callback_id)] = callback
 
 
@@ -141,7 +160,7 @@ def test_callback_forwards_success_and_logs_it():
     assert len(logs.items) == 1
 
 
-def test_duplicate_callback_is_acknowledged_without_second_transition():
+def test_hard_case_6_duplicate_callback_is_logged_without_second_transition():
     logs = FakeLogRepository()
     payments = FakePaymentCallback()
     handler = TopUpNetCallbackService(logs, payments)
@@ -152,3 +171,4 @@ def test_duplicate_callback_is_acknowledged_without_second_transition():
     assert result.accepted is True
     assert result.duplicate is True
     assert len(payments.calls) == 1
+    assert logs.items[("TOPUPNET", "callback-1")].is_duplicate is True

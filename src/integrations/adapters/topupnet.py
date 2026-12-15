@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from typing import Protocol
+from urllib.parse import urljoin
 from uuid import UUID
 
 from src.billers.contracts import InquiryRequest, InquiryResult
@@ -12,7 +13,12 @@ from src.integrations.errors import (
     BillerUnavailableError,
     BillerValidationError,
 )
-from src.payments.ports import BillerPayRequest, BillerResult, BillerStatus
+from src.payments.ports import (
+    BillerPayRequest,
+    BillerResult,
+    BillerStatus,
+    BillerTimeoutError,
+)
 
 
 class TopUpNetTransport(Protocol):
@@ -43,6 +49,7 @@ class TopUpNetAdapter(BillerAdapter):
         base_url: str,
         api_key: str,
         transport: TopUpNetTransport,
+        callback_base_url: str | None = None,
         timeout_seconds: float = 10.0,
     ) -> None:
         if timeout_seconds <= 0:
@@ -51,7 +58,16 @@ class TopUpNetAdapter(BillerAdapter):
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._transport = transport
+        self._callback_base_url = callback_base_url
         self._timeout_seconds = timeout_seconds
+
+    def with_base_url(self, base_url: str) -> "TopUpNetAdapter":
+        return TopUpNetAdapter(
+            base_url=base_url,
+            api_key=self._api_key,
+            transport=self._transport,
+            timeout_seconds=self._timeout_seconds,
+        )
 
     def inquire(self, request: InquiryRequest) -> InquiryResult:
         phone_number = request.input_values.get("phone_number", "").strip()
@@ -84,7 +100,7 @@ class TopUpNetAdapter(BillerAdapter):
                 "serviceId": str(request.biller_service_id),
                 "amount": str(request.amount),
                 "inputValues": request.input_values,
-                "callbackUrl": "/integrations/topupnet/callback",
+                "callbackUrl": self._callback_url(),
             },
         )
         return self._to_result(response)
@@ -111,7 +127,7 @@ class TopUpNetAdapter(BillerAdapter):
                 timeout=self._timeout_seconds,
             )
         except TimeoutError as exc:
-            raise BillerUnavailableError("TopUpNet request timed out") from exc
+            raise BillerTimeoutError("TopUpNet request timed out") from exc
         except OSError as exc:
             raise BillerUnavailableError("TopUpNet is unavailable") from exc
 
@@ -128,7 +144,7 @@ class TopUpNetAdapter(BillerAdapter):
                 timeout=self._timeout_seconds,
             )
         except TimeoutError as exc:
-            raise BillerUnavailableError("TopUpNet request timed out") from exc
+            raise BillerTimeoutError("TopUpNet request timed out") from exc
         except OSError as exc:
             raise BillerUnavailableError("TopUpNet is unavailable") from exc
 
@@ -138,6 +154,12 @@ class TopUpNetAdapter(BillerAdapter):
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self._api_key}",
         }
+
+    def _callback_url(self) -> str:
+        path = "/integrations/topupnet/callback"
+        if not self._callback_base_url:
+            return path
+        return urljoin(f"{self._callback_base_url.rstrip('/')}/", path.lstrip('/'))
 
     @classmethod
     def _to_result(cls, response: Mapping[str, object]) -> BillerResult:
