@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import SQLAlchemyError
 from swagger_ui_bundle import swagger_ui_path
 
+from src.api.agents import router as agents_router
 from src.api.auth import router as auth_router
 from src.api.biller_routes import router as billers_router
 from src.api.verification import router as verification_router
@@ -76,3 +77,4 @@ app.include_router(billers_router)
 app.include_router(auth_router)
 app.include_router(verification_router)
 app.include_router(wallet_router)
+app.include_router(agents_router)

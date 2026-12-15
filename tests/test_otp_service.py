@@ -2,8 +2,14 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
+import pytest
+
 from src.models.otp_code import OTPCode
-from src.services.otp_service import create_otp, verify_user_otp
+from src.services.otp_service import (
+    create_otp,
+    resend_otp,
+    verify_user_otp,
+)
 
 
 def make_otp_record(
@@ -100,3 +106,44 @@ def test_verify_otp_correct_code(mock_verify):
     assert result is True
     assert otp_record.verified is True
     db.flush.assert_called_once()
+
+@patch("src.services.otp_service.create_otp", return_value="083921")
+def test_resend_otp_without_previous_record(mock_create_otp):
+    db = MagicMock()
+    db.scalar.return_value = None
+
+    user_id = uuid4()
+
+    result = resend_otp(db, user_id)
+
+    assert result == "083921"
+    mock_create_otp.assert_called_once_with(db, user_id)
+
+@patch("src.services.otp_service.create_otp")
+def test_resend_otp_before_cooldown(mock_create_otp):
+    db = MagicMock()
+    db.scalar.return_value = make_otp_record()
+
+    with pytest.raises(
+        ValueError,
+        match="Please wait before requesting another OTP.",
+    ):
+        resend_otp(db, uuid4())
+
+    mock_create_otp.assert_not_called()
+
+@patch("src.services.otp_service.create_otp", return_value="083921")
+def test_resend_otp_after_cooldown(mock_create_otp):
+    db = MagicMock()
+    otp_record = make_otp_record()
+
+    # Simulate an OTP created 90 seconds ago.
+    otp_record.expires_at = datetime.now(UTC) + timedelta(minutes=3, seconds=30)
+
+    db.scalar.return_value = otp_record
+    user_id = uuid4()
+
+    result = resend_otp(db, user_id)
+
+    assert result == "083921"
+    mock_create_otp.assert_called_once_with(db, user_id)

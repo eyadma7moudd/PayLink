@@ -7,7 +7,11 @@ from src.core.security import hash_password, verify_password
 from src.core.token import create_access_token
 from src.models.user import User
 from src.schemas.auth import LoginRequest, RegisterRequest
-from src.services.otp_service import create_otp, verify_user_otp
+from src.services.otp_service import (
+    create_otp,
+    resend_otp,
+    verify_user_otp,
+)
 from src.services.wallet_service import create_wallet
 
 
@@ -84,3 +88,18 @@ def login_user(db: Session, data: LoginRequest) -> tuple[User, str]:
     token = create_access_token(str(user.id))
 
     return user, token
+
+def resend_registration_otp(db: Session, user_id: UUID) -> str:
+    """Resend an OTP for a pending user."""
+
+    user = db.scalar(
+        select(User).where(User.id == user_id)
+    )
+
+    if user is None:
+        raise ValueError("User not found.")
+
+    if user.status != "PENDING":
+        raise ValueError("User is not awaiting verification.")
+
+    return resend_otp(db, user_id)

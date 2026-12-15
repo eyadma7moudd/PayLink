@@ -9,6 +9,7 @@ from src.models.otp_code import OTPCode
 
 OTP_EXPIRATION_MINUTES = 5
 MAX_OTP_ATTEMPTS = 5
+OTP_RESEND_COOLDOWN_SECONDS = 60
 
 
 def create_otp(db: Session, user_id: UUID) -> str:
@@ -69,3 +70,29 @@ def verify_user_otp(db: Session, user_id: UUID, submitted_otp: str) -> bool:
     db.flush()
 
     return True
+
+def resend_otp(db: Session, user_id: UUID) -> str:
+    """Resend an OTP while enforcing the resend cooldown."""
+
+    previous_otp = db.scalar(
+        select(OTPCode)
+        .where(
+            OTPCode.user_id == user_id,
+            OTPCode.verified.is_(False),
+        )
+        .with_for_update()
+    )
+
+    if previous_otp is not None:
+        otp_created_at = previous_otp.expires_at - timedelta(
+            minutes=OTP_EXPIRATION_MINUTES
+        )
+
+        elapsed_seconds = (
+            datetime.now(UTC) - otp_created_at
+        ).total_seconds()
+
+        if elapsed_seconds < OTP_RESEND_COOLDOWN_SECONDS:
+            raise ValueError("Please wait before requesting another OTP.")
+
+    return create_otp(db, user_id)
