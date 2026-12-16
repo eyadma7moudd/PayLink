@@ -1,56 +1,127 @@
 $ErrorActionPreference = "Stop"
 
-function Assert-Equal([string]$actual, [string]$expected, [string]$message) {
-    if ($actual -ne $expected) {
-        throw "$message. Expected '$expected', got '$actual'."
+function Assert-Condition([bool]$condition, [string]$message) {
+    if (-not $condition) {
+        throw $message
     }
 }
 
-$compose = docker compose ps --format json | ConvertFrom-Json
-$db = $compose | Where-Object { $_.Service -eq "db" }
-$app = $compose | Where-Object { $_.Service -eq "app" }
+Write-Host "`n=== PayLink Docker Deployment Smoke Test ===" -ForegroundColor Cyan
 
-if (-not $db -or $db.State -ne "running" -or $db.Health -ne "healthy") {
-    throw "PostgreSQL container is not running and healthy."
-}
-if (-not $app -or $app.State -ne "running") {
-    throw "FastAPI container is not running."
-}
+# 1. Check all five Docker Compose services
+Write-Host "`n[1/5] Checking Docker containers..."
 
-$health = Invoke-WebRequest -UseBasicParsing "http://localhost:8000/health"
-Assert-Equal $health.StatusCode "200" "/health did not return HTTP 200"
-if ($health.Content.Trim() -ne '{"status":"ok"}') {
-    throw "Unexpected /health response: $($health.Content)"
+$composeOutput = docker compose ps --format json
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Unable to retrieve Docker Compose container status."
 }
 
-$openapi = Invoke-RestMethod "http://localhost:8000/openapi.json"
+$containers = @($composeOutput | ConvertFrom-Json)
+
+$requiredServices = @(
+    "app",
+    "db",
+    "electroco",
+    "aquaco",
+    "topupnet"
+)
+
+foreach ($serviceName in $requiredServices) {
+    $container = $containers |
+        Where-Object { $_.Service -eq $serviceName } |
+        Select-Object -First 1
+
+    Assert-Condition ($null -ne $container) "Service '$serviceName' is missing."
+
+    Assert-Condition (
+        $container.State -eq "running"
+    ) "Service '$serviceName' is not running."
+
+    Assert-Condition (
+        $container.Health -eq "healthy"
+    ) "Service '$serviceName' is not healthy."
+
+    Write-Host "  $serviceName : healthy" -ForegroundColor Green
+}
+
+# 2. Check application health
+Write-Host "`n[2/5] Checking application health..."
+
+$health = Invoke-RestMethod `
+    -Uri "http://localhost:8000/health" `
+    -Method Get
+
+Assert-Condition (
+    $health.status -eq "ok"
+) "Application health check failed."
+
+Write-Host "  Application liveness: OK" -ForegroundColor Green
+
+# 3. Check database readiness
+Write-Host "`n[3/5] Checking database readiness..."
+
+$readiness = Invoke-RestMethod `
+    -Uri "http://localhost:8000/health/ready" `
+    -Method Get
+
+Assert-Condition (
+    $readiness.status -eq "ok"
+) "Application readiness check failed."
+
+Assert-Condition (
+    $readiness.database -eq "connected"
+) "Database connection is unavailable."
+
+Write-Host "  Database connection: OK" -ForegroundColor Green
+
+# 4. Check API routes through OpenAPI
+Write-Host "`n[4/5] Checking API routes..."
+
+$openapi = Invoke-RestMethod `
+    -Uri "http://localhost:8000/openapi.json" `
+    -Method Get
+
 $requiredRoutes = @(
     "/health",
+    "/health/ready",
     "/billers",
     "/billers/{biller_id}/services",
     "/bill-inquiries",
+    "/payments",
+    "/wallet/balance",
+    "/admin/config",
+    "/admin/config/{setting_key}",
+    "/admin/audit",
+    "/admin/audit/{audit_id}",
     "/integrations/topupnet/callback"
 )
+
 foreach ($route in $requiredRoutes) {
-    if (-not $openapi.paths.PSObject.Properties.Name.Contains($route)) {
-        throw "Route is missing from OpenAPI: $route"
-    }
+    Assert-Condition (
+        $openapi.paths.PSObject.Properties.Name -contains $route
+    ) "Required API route is missing: $route"
+
+    Write-Host "  $route : registered" -ForegroundColor Green
 }
 
-$billerResponse = Invoke-WebRequest -UseBasicParsing "http://localhost:8000/billers" -SkipHttpErrorCheck
-if ($billerResponse.StatusCode -eq 404) {
-    throw "Biller catalog route is not registered."
-}
-if ($billerResponse.StatusCode -eq 500) {
-    Write-Output "Biller catalog is registered but runtime services are not installed yet."
-} elseif ($billerResponse.StatusCode -eq 503) {
-    Write-Output "Biller catalog is registered but the database is unavailable or not migrated."
-} elseif ($billerResponse.StatusCode -eq 200) {
-    Write-Output "Biller catalog is configured and responding."
-} else {
-    throw "Unexpected /billers status: $($billerResponse.StatusCode)"
-}
+# 5. Check biller catalog
+Write-Host "`n[5/5] Checking biller catalog..."
 
-Write-Output "Docker smoke test passed."
-Write-Output "Containers: PostgreSQL healthy, FastAPI running."
-Write-Output "Routes: health and biller routes registered."
+$billerResponse = Invoke-RestMethod `
+    -Uri "http://localhost:8000/billers" `
+    -Method Get
+
+Assert-Condition (
+    $null -ne $billerResponse
+) "Biller catalog returned an empty response."
+
+Write-Host "  Biller catalog: responding" -ForegroundColor Green
+
+Write-Host "`n========================================" -ForegroundColor Cyan
+Write-Host "PAYLINK DOCKER SMOKE TEST PASSED" -ForegroundColor Green
+Write-Host "All five containers are healthy."
+Write-Host "Application and database are ready."
+Write-Host "Required API routes are registered."
+Write-Host "Biller catalog is responding."
+Write-Host "========================================`n" -ForegroundColor Cyan
