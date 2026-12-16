@@ -1,6 +1,6 @@
-"""Local development only: creates the tables and demo data.
+"""Local development only: creates demo users, wallets, and biller data.
 
-Replaced by Alembic migrations once the team baseline exists.
+Database schema is managed by Alembic migrations.
 Run with: python -m scripts.dev_setup
 """
 
@@ -12,8 +12,7 @@ from sqlalchemy import select
 import src.models  # noqa: F401  (registers every model)
 from src.core.config import settings
 from src.core.security import hash_password
-from src.db.base import Base
-from src.db.session import SessionLocal, engine
+from src.db.session import SessionLocal
 from src.models.biller import Biller
 from src.models.biller_service import BillerService
 from src.models.fee_rule import FeeRule
@@ -109,6 +108,9 @@ def get_or_create_biller(db, row):
         db.add(biller)
         db.flush()
 
+    else:
+        biller.base_url = base_url
+
     service = db.scalar(
         select(BillerService).where(
             BillerService.biller_id == biller.id, BillerService.code == service_code
@@ -143,7 +145,6 @@ def get_or_create_biller(db, row):
 
 
 def main():
-    Base.metadata.create_all(engine)
 
     with SessionLocal() as db:
         users = {
@@ -153,7 +154,8 @@ def main():
         services = [get_or_create_biller(db, row) for row in BILLERS]
         db.commit()
 
-        print("Tables created and demo data ready. Password for all users:", PASSWORD)
+        print("Demo data initialized successfully.")
+        print("Password for all demo users:", PASSWORD)
         for phone, _, role, _ in USERS:
             print(f"{role:<9}{phone}  id={users[role].id}")
         print()

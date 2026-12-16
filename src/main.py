@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from swagger_ui_bundle import swagger_ui_path
 
@@ -12,6 +13,9 @@ from src.api.biller_routes import get_callback_service
 from src.api.biller_routes import router as billers_router
 from src.api.verification import router as verification_router
 from src.api.wallet import router as wallet_router
+from src.audit.router import router as audit_router
+from src.configuration.router import router as configuration_router
+from src.db.session import engine
 from src.integrations.errors import BillerIntegrationError
 from src.notifications.router import router as notifications_router
 from src.payments.dependencies import get_topupnet_callback_service
@@ -74,7 +78,30 @@ register_exception_handlers(app)
 
 @app.get("/health")
 def health_check():
+    """Check whether the application process is running."""
     return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def readiness_check():
+    """Check whether the application and database are ready."""
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+
+        return {
+            "status": "ok",
+            "database": "connected",
+        }
+
+    except SQLAlchemyError:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unavailable",
+                "database": "disconnected",
+            },
+        )
 
 
 app.include_router(billers_router)
@@ -85,3 +112,5 @@ app.include_router(wallet_router)
 app.include_router(agents_router)
 app.include_router(notifications_router)
 app.include_router(account_controls_router)
+app.include_router(configuration_router)
+app.include_router(audit_router)
