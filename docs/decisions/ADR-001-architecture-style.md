@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-16
-- **Owner:** Member 2 (Payment Processing & Fraud Checks)
+- **Owner:** Payment Processing & Fraud Checks
 
 ## Context
 
@@ -53,11 +53,11 @@ The system runs as one FastAPI modular monolith for the core request path, but c
 
 We chose a **Hexagonal Modular Monolith** for the core orchestration (`payments` and `integrations`), while keeping simpler CRUD modules (`auth`, `billers`, `wallet`) in a clean layered structure (`router -> service -> repository`) behind those ports.
 
-- `src/payments/ports.py` defines the boundaries that Member 2 needs from Member 1 (`WalletPort`, `AccountPort`), Member 3 (`InquiryPort`, `BillerGateway`), and Member 4 (`EventPublisher`).
+- `src/payments/ports.py` defines the boundaries between Payment Processing and Accounts/Wallet (`WalletPort`, `AccountPort`), Biller Catalog & Integrations (`InquiryPort`, `BillerGateway`), and Notifications/Events (`EventPublisher`).
 - `src/payments/adapters.py` implements those ports on top of the other members' modules without modifying their code.
 - Notifications and Reconciliation can consume `PaymentCompleted` and `PaymentFailed` events asynchronously via `EventPublisher` without changing `PaymentService`.
 
 ## Consequences
 
 - **Positive:** Payment logic achieved >95% unit test coverage with fast, deterministic tests, and the ElectroCo v2 change required zero edits to `src/payments/`.
-- **Negative / Risks:** We must keep `src/payments/adapters.py` and `src/payments/sql_repositories.py` covered by integration tests against a real PostgreSQL database (since unit tests mostly use in-memory fakes), and we must replace `LoggingEventPublisher` in `src/payments/dependencies.py` with the real broker publisher once Member 4 finishes the broker setup.
+- **Negative / Risks:** We must keep `src/payments/adapters.py` and `src/payments/sql_repositories.py` covered by integration tests against a real PostgreSQL database (since unit tests mostly use in-memory fakes), and we must replace `LoggingEventPublisher` in `src/payments/dependencies.py` with the persistent event bus publisher once the split-service worker setup is wired.

@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import SQLAlchemyError
 from swagger_ui_bundle import swagger_ui_path
 
+from src.account_controls.router import router as account_controls_router
 from src.api.agents import router as agents_router
 from src.api.auth import router as auth_router
 from src.api.biller_routes import get_callback_service
@@ -12,6 +13,7 @@ from src.api.biller_routes import router as billers_router
 from src.api.verification import router as verification_router
 from src.api.wallet import router as wallet_router
 from src.integrations.errors import BillerIntegrationError
+from src.notifications.router import router as notifications_router
 from src.payments.dependencies import get_topupnet_callback_service
 from src.payments.errors import register_exception_handlers
 from src.payments.router import router as payments_router
@@ -81,3 +83,5 @@ app.include_router(auth_router)
 app.include_router(verification_router)
 app.include_router(wallet_router)
 app.include_router(agents_router)
+app.include_router(notifications_router)
+app.include_router(account_controls_router)

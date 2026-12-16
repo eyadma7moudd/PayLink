@@ -3,10 +3,13 @@ from src.models.biller import Biller
 from src.models.biller_service import BillerService
 from src.models.callback_log import CallbackLog
 from src.models.commission import Commission
+from src.models.domain_event import DomainEventRecord
 from src.models.fee_rule import FeeRule
 from src.models.hold import Hold
 from src.models.idempotency_key import IdempotencyKey
 from src.models.ledger_entry import LedgerEntry
+from src.models.message_template import MessageTemplate
+from src.models.notification import Notification
 from src.models.otp_code import OTPCode
 from src.models.payment import Payment
 from src.models.payment_state_history import PaymentStateHistory
@@ -23,10 +26,13 @@ __all__ = [
     "BillerService",
     "CallbackLog",
     "Commission",
+    "DomainEventRecord",
     "FeeRule",
     "Hold",
     "IdempotencyKey",
     "LedgerEntry",
+    "MessageTemplate",
+    "Notification",
     "OTPCode",
     "Payment",
     "PaymentStateHistory",
