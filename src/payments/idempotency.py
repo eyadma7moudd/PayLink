@@ -15,6 +15,8 @@ class MissingIdempotencyKeyError(ValueError):
 class IdempotencyConflictError(Exception):
     pass
 
+class DuplicateIdempotencyKeyError(Exception):
+    """A simultaneous request stored the same (customer, key) first."""
 
 @dataclass(frozen=True)
 class IdempotencyRecord:
