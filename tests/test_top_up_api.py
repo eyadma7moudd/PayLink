@@ -132,3 +132,84 @@ def test_agent_cannot_use_card_top_up(setup_client):
     )
 
     assert response.status_code == 403
+
+def test_agent_cash_top_up_success(setup_client, monkeypatch):
+    from src.api import wallet as wallet_api
+
+    client, db, current_user, wallet_id = setup_client
+    current_user.role = "AGENT"
+
+    target_user_id = uuid4()
+
+    wallet = SimpleNamespace(
+        id=wallet_id,
+        user_id=target_user_id,
+        currency="EGP",
+    )
+
+    top_up = SimpleNamespace(
+        id=uuid4(),
+        wallet_id=wallet_id,
+        agent_id=current_user.id,
+        method="CASH",
+        amount=Decimal("100.00"),
+        status="COMPLETED",
+    )
+
+    db.scalar.return_value = wallet
+
+    monkeypatch.setattr(
+        wallet_api,
+        "process_top_up",
+        lambda db, wallet, current_user, amount, method: top_up,
+        raising=False,
+    )
+
+    response = client.post(
+        "/wallet/top-ups",
+        json={
+            "amount": "100.00",
+            "method": "CASH",
+            "target_user_id": str(target_user_id),
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "COMPLETED"
+    assert response.json()["method"] == "CASH"
+
+def test_card_payment_failure_returns_bad_request(
+    setup_client, monkeypatch
+):
+    from src.api import wallet as wallet_api
+
+    client, db, current_user, wallet_id = setup_client
+
+    wallet = SimpleNamespace(
+        id=wallet_id,
+        user_id=current_user.id,
+        currency="EGP",
+    )
+
+    db.scalar.return_value = wallet
+
+    def fail_card_payment(db, wallet, current_user, amount, method):
+        raise ValueError("Card payment failed.")
+
+    monkeypatch.setattr(
+        wallet_api,
+        "process_top_up",
+        fail_card_payment,
+        raising=False,
+    )
+
+    response = client.post(
+        "/wallet/top-ups",
+        json={
+            "amount": "100.00",
+            "method": "CARD",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Card payment failed."
