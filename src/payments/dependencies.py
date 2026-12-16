@@ -9,8 +9,10 @@ from src.api.dependencies import get_current_user  # JWT authentication
 from src.billers.biller_repositories import SqlAlchemyCallbackLogRepository
 from src.core.config import settings
 from src.db.session import get_db
+from src.events.contracts import serialize_event
 from src.fraud.limits import FraudLimits
 from src.integrations.topupnet_callback_service import TopUpNetCallbackService
+from src.models.domain_event import DomainEventRecord
 from src.models.user import User as CurrentUser
 from src.payments.adapters import (
     BillInquiryAdapter,
@@ -56,6 +58,25 @@ def get_payment_repository(db: DbSession) -> SqlPaymentRepository:
     return SqlPaymentRepository(db)
 
 
+class OutboxEventPublisher:
+    """Logs the event and stages a DomainEventRecord in the active DB transaction."""
+
+    def __init__(self, db: Session):
+        self._db = db
+        self._fallback = LoggingEventPublisher()
+
+    def publish(self, event: object) -> None:
+        self._fallback.publish(event)
+        event_type, payload = serialize_event(event)
+        self._db.add(
+            DomainEventRecord(
+                event_type=event_type,
+                payload=payload,
+                status="PENDING",
+            )
+        )
+
+
 def get_payment_service(db: DbSession) -> PaymentService:
     return PaymentService(
         repository=SqlPaymentRepository(db),
@@ -64,7 +85,7 @@ def get_payment_service(db: DbSession) -> PaymentService:
         accounts=UserAccountAdapter(db),
         wallet=LedgerWalletAdapter(db),
         billers=RoutingBillerGateway(db, get_biller_adapters()),
-        publisher=LoggingEventPublisher(), # TODO(broker): broker publisher
+        publisher=OutboxEventPublisher(db),
     )
 
 
