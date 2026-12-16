@@ -8,7 +8,7 @@ function Assert-Condition([bool]$condition, [string]$message) {
 
 Write-Host "`n=== PayLink Docker Deployment Smoke Test ===" -ForegroundColor Cyan
 
-# 1. Check all five Docker Compose services
+# 1. Check all six Docker Compose services
 Write-Host "`n[1/5] Checking Docker containers..."
 
 $composeOutput = docker compose ps --format json
@@ -21,6 +21,7 @@ $containers = @($composeOutput | ConvertFrom-Json)
 
 $requiredServices = @(
     "app",
+    "reconciliation",
     "db",
     "electroco",
     "aquaco",
@@ -120,7 +121,7 @@ Write-Host "  Biller catalog: responding" -ForegroundColor Green
 
 Write-Host "`n========================================" -ForegroundColor Cyan
 Write-Host "PAYLINK DOCKER SMOKE TEST PASSED" -ForegroundColor Green
-Write-Host "All five containers are healthy."
+Write-Host "All six containers are healthy."
 Write-Host "Application and database are ready."
 Write-Host "Required API routes are registered."
 Write-Host "Biller catalog is responding."
