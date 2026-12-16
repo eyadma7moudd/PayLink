@@ -6,6 +6,8 @@ services:
       - "8000:8000"
     environment:
       DATABASE_URL: postgresql+psycopg://paylink_user:paylink_password@db:5432/paylink
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      OTP_SECRET_KEY: ${OTP_SECRET_KEY}
     depends_on:
       db:
         condition: service_healthy

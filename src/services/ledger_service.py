@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -8,6 +9,13 @@ from src.models.hold import Hold
 from src.models.ledger_entry import LedgerEntry
 from src.models.top_up import TopUp
 from src.models.wallet import Wallet
+from src.payments.event_dispatch import queue_event
+from src.payments.wallet_events import (
+    FundsCaptured,
+    FundsHeld,
+    FundsReleased,
+    WalletCredited,
+)
 
 
 def get_wallet_balance(db: Session, wallet_id: UUID) -> dict:
@@ -77,7 +85,7 @@ def record_top_up(
     if top_up.amount <= Decimal("0.00"):
         raise ValueError("Top-up amount must be greater than zero.")
 
-    return record_entry(
+    entry = record_entry(
         db=db,
         wallet_id=top_up.wallet_id,
         reference=f"TOPUP-{top_up.id}",
@@ -86,6 +94,18 @@ def record_top_up(
         amount=top_up.amount,
         top_up_id=top_up.id,
     )
+
+    queue_event(
+        db,
+        WalletCredited(
+            wallet_id=top_up.wallet_id,
+            amount=top_up.amount,
+            occurred_at=datetime.now(UTC),
+            reference=f"TOPUP-{top_up.id}",
+        ),
+    )
+
+    return entry
 
 
 def hold_funds(
@@ -155,6 +175,16 @@ def hold_funds(
         hold_id=hold.id,
     )
 
+    queue_event(
+        db,
+        FundsHeld(
+            wallet_id=wallet_id,
+            amount=amount,
+            occurred_at=datetime.now(UTC),
+            payment_id=payment_id,
+        ),
+    )
+
     return hold
 
 
@@ -217,6 +247,16 @@ def release_funds(
 
     db.flush()
 
+    queue_event(
+        db,
+        FundsReleased(
+            wallet_id=hold.wallet_id,
+            amount=hold.amount,
+            occurred_at=datetime.now(UTC),
+            payment_id=payment_id,
+        ),
+    )
+
     return hold
 
 
@@ -267,6 +307,16 @@ def capture_funds(
     hold.closed_at = func.now()
 
     db.flush()
+
+    queue_event(
+        db,
+        FundsCaptured(
+            wallet_id=hold.wallet_id,
+            amount=hold.amount,
+            occurred_at=datetime.now(UTC),
+            payment_id=payment_id,
+        ),
+    )
 
     return hold
 

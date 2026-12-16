@@ -9,6 +9,7 @@ from src.schemas.auth import LoginRequest, RegisterRequest, VerifyOTPRequest
 from src.services.auth_service import (
     login_user,
     register_user,
+    resend_registration_otp,
     verify_registration_otp,
 )
 
@@ -90,6 +91,54 @@ def verify_otp_endpoint(
         db.rollback()
         raise
 
+@router.post("/resend-otp")
+def resend_otp_endpoint(
+    user_id: UUID,
+    db: Session = Depends(get_db),
+):
+    try:
+        otp = resend_registration_otp(db, user_id)
+
+        db.commit()
+
+        return {
+            "message": "OTP resent successfully.",
+            "user_id": str(user_id),
+            "otp": otp,
+        }
+
+    except ValueError as error:
+        db.rollback()
+
+        message = str(error)
+
+        if message == "User not found.":
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=message,
+            ) from error
+
+        if message == "User is not awaiting verification.":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=message,
+            ) from error
+
+        if message == "Please wait before requesting another OTP.":
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=message,
+            ) from error
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=message,
+        ) from error
+
+    except Exception:
+        db.rollback()
+        raise
+
 @router.post("/login")
 def login(
     data: LoginRequest,
@@ -116,5 +165,4 @@ def login(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(error),
-            headers={"WWW-Authenticate": "Bearer"},
         ) from error
