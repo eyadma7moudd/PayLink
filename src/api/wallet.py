@@ -138,7 +138,7 @@ def create_wallet_top_up(
             detail="Wallet not found.",
         )
 
-    # Process the top-up and its ledger entry atomically.
+    # Process the top-up.
     try:
         top_up = process_top_up(
             db=db,
@@ -148,10 +148,6 @@ def create_wallet_top_up(
             method=request.method,
         )
 
-        db.commit()
-
-        return top_up
-
     except ValueError as exc:
         db.rollback()
         raise HTTPException(
@@ -159,6 +155,11 @@ def create_wallet_top_up(
             detail=str(exc),
         ) from exc
 
+    # Commit the top-up and ledger entry together.
+    try:
+        db.commit()
     except Exception:
         db.rollback()
         raise
+
+    return top_up

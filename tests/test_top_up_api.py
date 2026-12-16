@@ -219,3 +219,40 @@ def test_card_payment_failure_returns_bad_request(
 
     assert response.status_code == 400
     assert response.json()["detail"] == "Card payment failed."
+
+def test_database_commit_failure_rolls_back(setup_client, monkeypatch):
+    from src.api import wallet as wallet_api
+
+    client, db, current_user, wallet_id = setup_client
+
+    wallet = SimpleNamespace(
+        id=wallet_id,
+        user_id=current_user.id,
+        currency="EGP",
+    )
+
+    top_up = SimpleNamespace(
+        id=uuid4(),
+        wallet_id=wallet_id,
+        agent_id=None,
+        method="CARD",
+        amount=Decimal("100.00"),
+        status="COMPLETED",
+    )
+
+    db.scalar.return_value = wallet
+    db.commit.side_effect = RuntimeError("Database commit failed.")
+
+    monkeypatch.setattr(
+        wallet_api,
+        "process_top_up",
+        lambda db, wallet, current_user, amount, method: top_up,
+    )
+
+    with pytest.raises(RuntimeError, match="Database commit failed"):
+        client.post(
+            "/wallet/top-ups",
+            json={"amount": "100.00", "method": "CARD"},
+        )
+
+    db.rollback.assert_called_once()
