@@ -141,6 +141,12 @@ def test_agent_cash_top_up_success(setup_client, monkeypatch):
 
     target_user_id = uuid4()
 
+    db.get.return_value = SimpleNamespace(
+    id=target_user_id,
+    role="CUSTOMER",
+    status="ACTIVE",
+)
+
     wallet = SimpleNamespace(
         id=wallet_id,
         user_id=target_user_id,

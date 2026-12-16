@@ -1,8 +1,9 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class WalletBalanceResponse(BaseModel):
@@ -28,3 +29,20 @@ class WalletHistoryItem(BaseModel):
 class WalletHistoryResponse(BaseModel):
     wallet_id: UUID
     transactions: list[WalletHistoryItem]
+
+class TopUpCreateRequest(BaseModel):
+    amount: Decimal = Field(gt=0)
+    method: Literal["CARD", "CASH"]
+    target_user_id: UUID | None = None
+
+
+class TopUpResponse(BaseModel):
+    id: UUID
+    wallet_id: UUID
+    agent_id: UUID | None
+    method: str
+    amount: Decimal
+    status: str
+    created_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True)

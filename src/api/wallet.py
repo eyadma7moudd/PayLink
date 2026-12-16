@@ -7,6 +7,8 @@ from src.db.session import get_db
 from src.models.user import User
 from src.models.wallet import Wallet
 from src.schemas.wallet import (
+    TopUpCreateRequest,
+    TopUpResponse,
     WalletBalanceResponse,
     WalletHistoryItem,
     WalletHistoryResponse,
@@ -15,6 +17,7 @@ from src.services.ledger_service import (
     get_wallet_balance,
     get_wallet_history,
 )
+from src.services.top_up_service import process_top_up
 
 router = APIRouter(prefix="/wallet", tags=["Wallet"])
 
@@ -80,3 +83,82 @@ def wallet_history(
             for entry in entries
         ],
     )
+
+@router.post(
+    "/top-ups",
+    response_model=TopUpResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_wallet_top_up(
+    request: TopUpCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # Determine which wallet the user can top up.
+    if current_user.role == "CUSTOMER":
+        if request.method != "CARD" or request.target_user_id is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Customers can only top up their own wallet using a card.",
+            )
+
+        target_user_id = current_user.id
+
+    elif current_user.role == "AGENT":
+        if request.method != "CASH" or request.target_user_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Agents can only perform cash top-ups for customers.",
+            )
+
+        target_user = db.get(User, request.target_user_id)
+
+        if target_user is None or target_user.role != "CUSTOMER":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Agents can only top up customer wallets.",
+            )
+
+        target_user_id = target_user.id
+
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to perform wallet top-ups.",
+        )
+
+    # Find the target wallet.
+    wallet = db.scalar(
+        select(Wallet).where(Wallet.user_id == target_user_id)
+    )
+
+    if wallet is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Wallet not found.",
+        )
+
+    # Process the top-up and its ledger entry atomically.
+    try:
+        top_up = process_top_up(
+            db=db,
+            wallet=wallet,
+            current_user=current_user,
+            amount=request.amount,
+            method=request.method,
+        )
+
+        db.commit()
+
+        return top_up
+
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    except Exception:
+        db.rollback()
+        raise
