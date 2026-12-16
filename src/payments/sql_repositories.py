@@ -3,13 +3,14 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.models.idempotency_key import IdempotencyKey
 from src.models.payment import Payment
 from src.models.payment_state_history import PaymentStateHistory
 from src.models.refund_request import RefundRequest
-from src.payments.idempotency import IdempotencyRecord
+from src.payments.idempotency import DuplicateIdempotencyKeyError, IdempotencyRecord
 
 COUNTED_STATES = ("Completed", "FundsHeld", "SentToBiller", "Unknown")
 
@@ -89,6 +90,8 @@ class SqlPaymentRepository:
     def commit(self) -> None:
         self._db.commit()
 
+    def rollback(self) -> None:
+        self._db.rollback()
 
 class SqlIdempotencyRepository:
     def __init__(self, db: Session):
@@ -128,7 +131,13 @@ class SqlIdempotencyRepository:
                 expires_at=record.expires_at,
             )
         )
-        self._db.flush()
+        
+        try:
+            self._db.flush()
+        except IntegrityError as error:
+            if "uq_idem_customer_key" not in str(error.orig):
+                raise
+            raise DuplicateIdempotencyKeyError from error
 
 
 class SqlRefundRepository:

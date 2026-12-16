@@ -8,7 +8,11 @@ from src.fraud.handlers import FraudContext, FraudResult, build_fraud_chain
 from src.fraud.limits import FraudLimits
 from src.models.payment import Payment
 from src.payments.events import PaymentCompleted, PaymentFailed
-from src.payments.idempotency import IdempotencyService, hash_request
+from src.payments.idempotency import (
+    DuplicateIdempotencyKeyError,
+    IdempotencyService,
+    hash_request,
+)
 from src.payments.lifecycle import apply_event, new_payment
 from src.payments.ports import (
     AccountPort,
@@ -114,9 +118,23 @@ class PaymentService:
 
         self._repo.add(payment)
         self._repo.add_history(history)
-        self._idempotency.record(
-            request.customer_id, request.idempotency_key, request_hash, payment.id, now
-        )
+        try:
+            self._idempotency.record(
+                request.customer_id,
+                request.idempotency_key,
+                request_hash,
+                payment.id,
+                now,
+            )
+        except DuplicateIdempotencyKeyError:
+            # a simultaneous twin won the race: drop our copy and return its payment
+            self._repo.rollback()
+            existing_id = self._idempotency.check(
+                request.customer_id, request.idempotency_key, request_hash, now
+            )
+            if existing_id is None:
+                raise
+            return self._repo.get(existing_id)
 
         if not verdict.allowed:
             if verdict.block_until is not None:
