@@ -149,11 +149,15 @@ class TopUpNetAdapter(BillerAdapter):
             raise BillerUnavailableError("TopUpNet is unavailable") from exc
 
     def _headers(self) -> dict[str, str]:
-        return {
+        headers = {
             "Accept": "application/json",
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {self._api_key}",
         }
+
+        if self._api_key.strip():
+            headers["Authorization"] = f"Bearer {self._api_key}"
+
+        return headers
 
     def _callback_url(self) -> str:
         path = "/integrations/topupnet/callback"
