@@ -11,6 +11,8 @@ from src.api.agents import router as agents_router
 from src.api.auth import router as auth_router
 from src.api.biller_routes import get_callback_service
 from src.api.biller_routes import router as billers_router
+from src.api.commissions import router as commissions_router
+from src.api.fees import router as fees_router
 from src.api.verification import router as verification_router
 from src.api.wallet import router as wallet_router
 from src.audit.router import router as audit_router
@@ -109,6 +111,8 @@ app.dependency_overrides[get_callback_service] = get_topupnet_callback_service
 app.include_router(auth_router)
 app.include_router(verification_router)
 app.include_router(wallet_router)
+app.include_router(fees_router)
+app.include_router(commissions_router)
 app.include_router(agents_router)
 app.include_router(notifications_router)
 app.include_router(account_controls_router)
