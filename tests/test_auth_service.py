@@ -19,7 +19,7 @@ def registration_data():
         full_name="Test User",
         phone_number="01012345678",
         email="test@example.com",
-        password="StrongPassword123",
+        password="StrongPassword123!",
     )
 
 
@@ -59,7 +59,7 @@ def test_register_user_success(mock_hash, mock_otp, registration_data):
     assert added_wallet.user_id == user_id
     assert added_wallet.currency == "EGP"
     db.flush.assert_called_once()
-    mock_hash.assert_called_once_with("StrongPassword123")
+    mock_hash.assert_called_once_with("StrongPassword123!")
     mock_otp.assert_called_once_with(db, user.id)
 
 

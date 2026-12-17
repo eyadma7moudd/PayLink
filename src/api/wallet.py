@@ -96,11 +96,17 @@ def create_wallet_top_up(
 ):
     # Determine which wallet the user can top up.
     if current_user.role == "CUSTOMER":
-        if request.method != "CARD" or request.target_user_id is not None:
+        if (
+            request.method != "CARD"
+            or (
+                request.target_user_id is not None
+                and request.target_user_id != current_user.id
+            )
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Customers can only top up their own wallet using a card.",
-            )
+                        )
 
         target_user_id = current_user.id
 
