@@ -16,7 +16,11 @@ from src.models.otp_code import OTPCode
 from src.models.payment import Payment
 from src.models.payment_state_history import PaymentStateHistory
 from src.models.promotion import Promotion
+from src.models.reconciliation_difference import ReconciliationDifference
+from src.models.reconciliation_report import ReconciliationReport
 from src.models.refund_request import RefundRequest
+from src.models.settlement_file import SettlementFile
+from src.models.settlement_record import SettlementRecord
 from src.models.top_up import TopUp
 from src.models.user import User
 from src.models.verification_request import VerificationRequest
@@ -41,7 +45,11 @@ __all__ = [
     "Payment",
     "PaymentStateHistory",
     "Promotion",
+    "ReconciliationDifference",
+    "ReconciliationReport",
     "RefundRequest",
+    "SettlementFile",
+    "SettlementRecord",
     "TopUp",
     "User",
     "VerificationRequest",

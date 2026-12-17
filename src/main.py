@@ -23,6 +23,7 @@ from src.notifications.router import router as notifications_router
 from src.payments.dependencies import get_topupnet_callback_service
 from src.payments.errors import register_exception_handlers
 from src.payments.router import router as payments_router
+from src.reconciliation.router import router as reconciliation_router
 
 app = FastAPI(
     title="PayLink API",
@@ -118,3 +119,4 @@ app.include_router(notifications_router)
 app.include_router(account_controls_router)
 app.include_router(configuration_router)
 app.include_router(audit_router)
+app.include_router(reconciliation_router)
