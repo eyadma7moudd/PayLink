@@ -47,3 +47,93 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t paylink:latest .
+
+  # Deploys the full Compose stack on every push to main, checks health and
+  # rolls back to the previous image if the new version is not healthy.
+  #
+  # Runner: set the repository variable DEPLOY_RUNNER to "self-hosted" to deploy
+  # on the team laptop that has the runner registered. If the variable is not
+  # set, the job runs on a GitHub-hosted runner as a full deployment smoke test.
+  deploy:
+    needs: [test, build-docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.DEPLOY_RUNNER || 'ubuntu-latest' }}
+
+    concurrency:
+      group: paylink-deploy
+      cancel-in-progress: false
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      COMPOSE_PROJECT_NAME: paylink
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Prepare environment file
+        run: |
+          if [ ! -f .env ]; then
+            cp .env.example .env
+            echo "Created .env from .env.example"
+          fi
+
+      - name: Keep previous images for rollback
+        run: |
+          docker image tag paylink-app:latest paylink-app:previous 2>/dev/null \
+            && echo "Saved paylink-app:previous" || echo "No previous app image (first deploy)"
+          docker image tag paylink-reconciliation:latest paylink-reconciliation:previous 2>/dev/null \
+            && echo "Saved paylink-reconciliation:previous" || echo "No previous reconciliation image (first deploy)"
+
+      - name: Back up database before deploying
+        run: |
+          if docker compose ps --status running --services 2>/dev/null | grep -qx db; then
+            docker compose exec -T db pg_dump -U "${POSTGRES_USER:-paylink_user}" -d "${POSTGRES_DB:-paylink}" > paylink_backup.sql
+            test -s paylink_backup.sql && echo "Backup created" || (echo "Backup is empty" && exit 1)
+          else
+            echo "Database not running yet (first deploy); skipping backup"
+          fi
+
+      - name: Deploy stack
+        run: docker compose up -d --build
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:8000/health/ready > /dev/null; then
+              echo "Ready after $i attempt(s)"
+              docker compose ps
+              exit 0
+            fi
+            echo "Waiting for /health/ready ($i/40)..."
+            sleep 3
+          done
+          echo "Application did not become ready"
+          docker compose ps
+          docker compose logs --tail=100 app
+          exit 1
+
+      - name: Roll back to previous image
+        if: failure()
+        run: |
+          if docker image inspect paylink-app:previous > /dev/null 2>&1; then
+            docker image tag paylink-app:previous paylink-app:latest
+            if docker image inspect paylink-reconciliation:previous > /dev/null 2>&1; then
+              docker image tag paylink-reconciliation:previous paylink-reconciliation:latest
+            fi
+            # Never use "docker compose down -v": it would delete the database volume.
+            docker compose up -d --no-build --force-recreate app reconciliation
+            for i in $(seq 1 40); do
+              if curl -fsS http://localhost:8000/health/ready > /dev/null; then
+                echo "Rolled back and healthy"
+                exit 0
+              fi
+              sleep 3
+            done
+            echo "Rollback did not become healthy; see docs/deployment-rollback.md"
+          else
+            echo "No previous image to roll back to"
+          fi
