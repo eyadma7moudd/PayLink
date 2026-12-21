@@ -69,6 +69,7 @@ def make_service(files=None):
         differences=differences,
         payments=payments,
         audit=audit,
+        flush=MagicMock(),
         commit=MagicMock(),
         rollback=MagicMock(),
         clock=lambda: NOW,

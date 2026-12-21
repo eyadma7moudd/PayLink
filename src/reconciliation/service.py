@@ -62,6 +62,7 @@ class ReconciliationService:
         differences: ReconciliationDifferenceRepository,
         payments: SettlementPaymentReader,
         audit: AuditPort,
+        flush: Callable[[], None],
         commit: Callable[[], None],
         rollback: Callable[[], None],
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
@@ -72,6 +73,7 @@ class ReconciliationService:
         self._differences = differences
         self._payments = payments
         self._audit = audit
+        self._flush = flush
         self._commit = commit
         self._rollback = rollback
         self._clock = clock
@@ -139,9 +141,16 @@ class ReconciliationService:
                 for difference in difference_inputs
             ]
 
+            # Persist the parent settlement file first.
             self._files.add(settlement_file)
+            self._flush()
+
+            # Persist records and report before their dependent differences.
             self._records.add_many(settlement_rows)
             self._reports.add(report)
+            self._flush()
+
+            # Differences reference the report and potentially settlement records.
             self._differences.add_many(difference_rows)
             self._audit.record(
                 actor_id=actor_id,

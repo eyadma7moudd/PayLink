@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -15,5 +16,5 @@ class ConfigSettingResponse(BaseModel):
 
     setting_key: str
     setting_value: str
-    updated_by: str | None
+    updated_by: UUID | None
     updated_at: datetime

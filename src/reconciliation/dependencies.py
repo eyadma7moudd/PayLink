@@ -48,6 +48,7 @@ def get_reconciliation_service(db: DbSession) -> ReconciliationService:
         differences=SqlAlchemyReconciliationDifferenceRepository(db),
         payments=SqlSettlementPaymentReader(db),
         audit=SqlAuditAdapter(db),
+        flush=db.flush,
         commit=db.commit,
         rollback=db.rollback,
     )
