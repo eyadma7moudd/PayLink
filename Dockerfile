@@ -7,8 +7,9 @@ COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application source and development scripts
+# Copy application source, frontend, and development scripts
 COPY src ./src
+COPY frontend ./frontend
 COPY scripts ./scripts
 
 # Copy Alembic configuration and migrations

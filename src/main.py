@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse
@@ -40,6 +42,14 @@ app.mount(
     StaticFiles(directory=str(swagger_ui_path)),
     name="static",
 )
+
+_FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+if _FRONTEND_DIR.is_dir():
+    app.mount(
+        "/ui",
+        StaticFiles(directory=str(_FRONTEND_DIR), html=True),
+        name="ui",
+    )
 
 
 @app.exception_handler(BillerIntegrationError)
