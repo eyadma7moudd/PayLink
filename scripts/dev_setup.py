@@ -30,7 +30,7 @@ USERS = [
     ("01000000004", "Demo Admin", "ADMIN", Decimal("0.00")),
 ]
 
-# biller code, name, protocol, base url, service code, service type, input field, fee rule
+# biller code, name, protocol, base url, service code, service type, input field, fee rule, fee params
 BILLERS = [
     (
         "ELECTROCO",
@@ -41,6 +41,7 @@ BILLERS = [
         "ELECTRICITY",
         "meter_number",
         "FIXED",
+        {"fee": "5.00"},
     ),
     (
         "AQUACO",
@@ -51,6 +52,7 @@ BILLERS = [
         "WATER",
         "meter_number",
         "FIXED",
+        {"fee": "5.00"},
     ),
     (
         "TOPUPNET",
@@ -61,6 +63,7 @@ BILLERS = [
         "MOBILE_TOPUP",
         "phone_number",
         "PERCENTAGE",
+        {"rate": "0.02", "minimum": "1.00"},
     ),
 ]
 
@@ -98,7 +101,7 @@ def get_or_create_user(db, phone, name, role, balance):
 
 
 def get_or_create_biller(db, row):
-    code, name, protocol, base_url, service_code, service_type, field, fee = row
+    code, name, protocol, base_url, service_code, service_type, field, fee, fee_params = row
 
     biller = db.scalar(select(Biller).where(Biller.code == code))
     if biller is None:
@@ -135,7 +138,7 @@ def get_or_create_biller(db, row):
             FeeRule(
                 biller_id=biller.id,
                 strategy_type=fee,
-                parameters={},
+                parameters=fee_params,
                 updated_at=datetime.now(UTC),
             )
         )
