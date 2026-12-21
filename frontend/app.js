@@ -647,29 +647,54 @@ async function loadAdminConsole() {
       api("/verification/requests"),
     ]);
 
+    const defaultFeeParams = {
+      FIXED: { fee: "5.00" },
+      PERCENTAGE: { rate: "0.02", minimum: "1.00" },
+      TIERED: { threshold: "100.00", lower_fee: "3.00", upper_fee: "10.00" },
+    };
+
     $("fee-rules-list").innerHTML = rules
       .map(
         (r) => `
       <div class="result-box" style="margin-top:0;">
         <div class="kv"><span>Biller</span><code class="small">${r.biller_id}</code></div>
-        <div class="kv"><span>Strategy</span><strong>${r.strategy_type}</strong></div>
+        <div class="kv">
+          <span>Strategy</span>
+          <select data-fee-strategy="${r.id}">
+            ${["FIXED", "PERCENTAGE", "TIERED"]
+              .map(
+                (s) =>
+                  `<option value="${s}" ${s === r.strategy_type ? "selected" : ""}>${s}</option>`
+              )
+              .join("")}
+          </select>
+        </div>
         <div class="inline-form" style="margin-top:0.5rem;">
           <input type="text" data-fee-params="${r.id}" value='${JSON.stringify(r.parameters)}' />
-          <button class="btn btn-sm btn-outline" data-save-fee="${r.id}" data-strategy="${r.strategy_type}">Update</button>
+          <button class="btn btn-sm btn-outline" data-save-fee="${r.id}">Update</button>
         </div>
       </div>`
       )
       .join("");
 
+    document.querySelectorAll("[data-fee-strategy]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const id = sel.dataset.feeStrategy;
+        const input = document.querySelector(`[data-fee-params="${id}"]`);
+        input.value = JSON.stringify(defaultFeeParams[sel.value]);
+      });
+    });
+
     document.querySelectorAll("[data-save-fee]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = btn.dataset.saveFee;
+        const strategy = document.querySelector(`[data-fee-strategy="${id}"]`).value;
         const raw = document.querySelector(`[data-fee-params="${id}"]`).value;
         try {
           await api(`/fees/rules/${id}`, {
             method: "PUT",
             body: JSON.stringify({
-              strategy_type: btn.dataset.strategy,
+              strategy_type: strategy,
               parameters: JSON.parse(raw),
             }),
           });
