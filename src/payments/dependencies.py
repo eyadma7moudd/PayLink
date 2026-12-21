@@ -14,6 +14,8 @@ from src.fraud.limits import FraudLimits
 from src.integrations.topupnet_callback_service import TopUpNetCallbackService
 from src.models.domain_event import DomainEventRecord
 from src.models.user import User as CurrentUser
+from src.notifications.dependencies import get_notification_service
+from src.notifications.observers import NotificationPaymentObserver
 from src.payments.adapters import (
     BillInquiryAdapter,
     LedgerWalletAdapter,
@@ -75,6 +77,10 @@ class OutboxEventPublisher:
                 status="PENDING",
             )
         )
+        if event_type in ("PaymentCompleted", "PaymentFailed"):
+            NotificationPaymentObserver(
+                get_notification_service(self._db)
+            ).on_payment_event(event)
 
 
 def get_payment_service(db: DbSession) -> PaymentService:
