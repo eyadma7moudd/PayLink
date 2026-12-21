@@ -648,6 +648,8 @@ async function loadAdminConsole() {
       api("/fees/promotions"),
     ]);
 
+    const billerNameById = Object.fromEntries(billers.map((b) => [b.id, `${b.name} (${b.code})`]));
+
     const defaultFeeParams = {
       FIXED: { fee: "5.00" },
       PERCENTAGE: { rate: "0.02", minimum: "1.00" },
@@ -658,7 +660,10 @@ async function loadAdminConsole() {
       .map(
         (r) => `
       <div class="result-box" style="margin-top:0;">
-        <div class="kv"><span>Biller</span><code class="small">${r.biller_id}</code></div>
+        <div class="kv">
+          <span><strong>${billerNameById[r.biller_id] || "Biller"}</strong></span>
+          <code class="small muted">${r.biller_id}</code>
+        </div>
         <div class="kv">
           <span>Strategy</span>
           <select data-fee-strategy="${r.id}">
@@ -731,7 +736,6 @@ async function loadAdminConsole() {
       $("promo-end").value = todayIso;
     }
 
-    const billerNameById = Object.fromEntries(billers.map((b) => [b.id, `${b.name} (${b.code})`]));
     $("promotions-list").innerHTML = promotions.length
       ? promotions
           .map(
