@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PayLink — Digital Wallet & Bill Payment</title>
+  <link rel="stylesheet" href="/ui/styles.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Auth Screen -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand">
+        <div class="brand-logo">P</div>
+        <div>
+          <h1>PayLink</h1>
+          <p class="muted">Digital Wallet & Bill Payment System</p>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" data-auth-tab="login">Login</button>
+        <button class="tab" data-auth-tab="register">Register</button>
+        <button class="tab" data-auth-tab="otp">Verify OTP</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form">
+        <label>
+          Phone Number
+          <input type="text" id="login-phone" placeholder="01000000001" required />
+        </label>
+        <label>
+          Password
+          <input type="password" id="login-password" placeholder="Password123" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+
+        <div class="demo-box">
+          <span class="demo-title">Quick Demo Accounts (Password: <code>Password123</code>)</span>
+          <div class="demo-grid">
+            <button type="button" class="btn btn-sm btn-outline" data-demo-phone="01000000001">Customer</button>
+            <button type="button" class="btn btn-sm btn-outline" data-demo-phone="01000000003">Agent</button>
+            <button type="button" class="btn btn-sm btn-outline" data-demo-phone="01000000002">Support</button>
+            <button type="button" class="btn btn-sm btn-outline" data-demo-phone="01000000004">Admin</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="auth-form hidden">
+        <label>
+          Full Name
+          <input type="text" id="reg-name" placeholder="Ahmed Mohamed" required />
+        </label>
+        <label>
+          Phone Number
+          <input type="text" id="reg-phone" placeholder="01012345678" required />
+        </label>
+        <label>
+          Email
+          <input type="email" id="reg-email" placeholder="ahmed@example.com" required />
+        </label>
+        <label>
+          Password <span class="hint">(8+ chars, upper, lower, digit, symbol)</span>
+          <input type="password" id="reg-password" placeholder="Password@123" required />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+      </form>
+
+      <!-- OTP Form -->
+      <form id="otp-form" class="auth-form hidden">
+        <div id="otp-hint-box" class="info-banner hidden"></div>
+        <label>
+          User ID
+          <input type="text" id="otp-user-id" placeholder="UUID from registration" required />
+        </label>
+        <label>
+          6-Digit OTP
+          <input type="text" id="otp-code" placeholder="123456" maxlength="6" required />
+        </label>
+        <div class="row-actions">
+          <button type="submit" class="btn btn-primary">Verify Phone</button>
+          <button type="button" id="resend-otp-btn" class="btn btn-outline">Resend OTP</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand sidebar-brand">
+        <div class="brand-logo">P</div>
+        <div>
+          <h2>PayLink</h2>
+          <span id="user-role-badge" class="badge">CUSTOMER</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="wallet">Wallet & Top-Up</button>
+        <button class="nav-item" data-view="pay">Pay Bills</button>
+        <button class="nav-item" data-view="payments">Payments & Refunds</button>
+        <button class="nav-item" data-view="notifications">
+          Notifications <span id="notif-count" class="pill hidden">0</span>
+        </button>
+        <button class="nav-item" data-view="verification">KYC Verification</button>
+        <button class="nav-item staff-only hidden" data-view="staff">Support & Refunds</button>
+        <button class="nav-item admin-only hidden" data-view="admin">Admin Console</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-summary">
+          <strong id="user-name-display">-</strong>
+          <small id="user-phone-display" class="muted">-</small>
+          <small id="user-id-display" class="muted mono">-</small>
+        </div>
+        <button id="logout-btn" class="btn btn-outline btn-full">Logout</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <!-- Wallet View -->
+      <section id="view-wallet" class="view">
+        <div class="view-header">
+          <div>
+            <h2>Wallet Overview</h2>
+            <p class="muted">Manage your balance, top-ups, and ledger transactions</p>
+          </div>
+          <button id="refresh-wallet-btn" class="btn btn-outline">Refresh</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="card stat-card">
+            <span class="muted">Available Balance</span>
+            <h3 id="wallet-available">0.00 EGP</h3>
+          </div>
+          <div class="card stat-card">
+            <span class="muted">Held Balance</span>
+            <h3 id="wallet-held">0.00 EGP</h3>
+          </div>
+          <div class="card stat-card">
+            <span class="muted">Wallet ID</span>
+            <p id="wallet-id-display" class="mono small">-</p>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Top Up Wallet</h3>
+            <form id="topup-form" class="stack">
+              <label>
+                Amount (EGP)
+                <input type="number" step="0.01" min="1" id="topup-amount" placeholder="500.00" required />
+              </label>
+              <label>
+                Method
+                <select id="topup-method">
+                  <option value="CARD">CARD (Customer)</option>
+                  <option value="CASH">CASH (Agent)</option>
+                </select>
+              </label>
+              <label id="topup-target-wrap" class="hidden">
+                Target Customer ID (Agent Cash Top-Up)
+                <input type="text" id="topup-target-user" placeholder="Customer UUID" />
+              </label>
+              <button type="submit" class="btn btn-primary">Add Funds</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Recent Ledger History</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>Bucket</th>
+                    <th>Amount</th>
+                    <th>Reference</th>
+                    <th>Date</th>
+                  </tr>
+                </thead>
+                <tbody id="wallet-history-body">
+                  <tr><td colspan="5" class="muted center">No transactions yet</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pay Bills View -->
+      <section id="view-pay" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Pay Bills</h2>
+            <p class="muted">Select a biller, inquire about your bill, and pay securely</p>
+          </div>
+          <button id="refresh-billers-btn" class="btn btn-outline">Reload Billers</button>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>1. Bill Inquiry</h3>
+            <form id="inquiry-form" class="stack">
+              <label>
+                Biller
+                <select id="biller-select" required></select>
+              </label>
+              <label>
+                Service
+                <select id="service-select" required></select>
+              </label>
+              <label id="inquiry-customer-wrap" class="hidden">
+                Customer ID (Agent paying on behalf of customer)
+                <input type="text" id="inquiry-customer-id" placeholder="Customer UUID" />
+              </label>
+              <div id="dynamic-fields" class="stack"></div>
+              <button type="submit" class="btn btn-primary">Check Bill (Inquire)</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>2. Inquiry Summary & Payment</h3>
+            <div id="inquiry-empty" class="muted">
+              Submit a bill inquiry on the left to preview bill amount, fees, and pay.
+            </div>
+            <div id="inquiry-result" class="stack hidden">
+              <div class="kv"><span>Inquiry ID</span><code id="inq-id">-</code></div>
+              <div class="kv"><span>Biller Ref</span><strong id="inq-ref">-</strong></div>
+              <div class="kv"><span>Bill Amount</span><strong id="inq-bill">-</strong></div>
+              <div class="kv"><span>Service Fee</span><strong id="inq-fee">-</strong></div>
+              <div class="kv total"><span>Total Amount</span><strong id="inq-total">-</strong></div>
+              <div class="kv"><span>Expires At</span><span id="inq-exp" class="small muted">-</span></div>
+              <button id="pay-now-btn" class="btn btn-primary btn-full">Pay Now</button>
+            </div>
+
+            <div id="payment-result" class="result-box hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Payments & Refunds View -->
+      <section id="view-payments" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Payments & Refunds</h2>
+            <p class="muted">Track your payments, inspect state history, or request a refund</p>
+          </div>
+          <button id="refresh-payments-btn" class="btn btn-outline">Refresh</button>
+        </div>
+
+        <div class="card stack" style="margin-bottom: 1rem;">
+          <form id="lookup-payment-form" class="inline-form">
+            <input type="text" id="lookup-ref-input" placeholder="Search by Payment Reference (e.g. PL-20261221-...)" required />
+            <button type="submit" class="btn btn-outline">Lookup Details</button>
+          </form>
+          <div id="payment-detail-box" class="hidden"></div>
+        </div>
+
+        <div class="card">
+          <h3>My Payments</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Reference</th>
+                  <th>State</th>
+                  <th>Bill</th>
+                  <th>Fee</th>
+                  <th>Total</th>
+                  <th>Channel</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="payments-body">
+                <tr><td colspan="7" class="muted center">No payments yet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Notifications View -->
+      <section id="view-notifications" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Notifications</h2>
+            <p class="muted">SMS and Push notifications generated for your payments</p>
+          </div>
+          <button id="refresh-notifs-btn" class="btn btn-outline">Refresh</button>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Channel</th>
+                  <th>Status</th>
+                  <th>Payment ID</th>
+                  <th>Attempts</th>
+                  <th>Created</th>
+                </tr>
+              </thead>
+              <tbody id="notifications-body">
+                <tr><td colspan="5" class="muted center">No notifications yet</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- KYC Verification View -->
+      <section id="view-verification" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Identity Verification (KYC)</h2>
+            <p class="muted">Submit your identity document to upgrade your daily payment limit</p>
+          </div>
+        </div>
+
+        <div class="card" style="max-width: 520px;">
+          <h3>Submit Verification Request</h3>
+          <form id="kyc-form" class="stack">
+            <label>
+              Identity Type
+              <select id="kyc-type" required>
+                <option value="NATIONAL_ID">National ID</option>
+                <option value="PASSPORT">Passport</option>
+              </select>
+            </label>
+            <label>
+              Identity Number
+              <input type="text" id="kyc-number" placeholder="29901011234567" required />
+            </label>
+            <button type="submit" class="btn btn-primary">Submit Request</button>
+          </form>
+          <div id="kyc-result" class="result-box hidden"></div>
+        </div>
+      </section>
+
+      <!-- Support & Refunds View -->
+      <section id="view-staff" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Support & Refund Requests</h2>
+            <p class="muted">Review pending customer refund requests and manage accounts</p>
+          </div>
+          <button id="refresh-refunds-btn" class="btn btn-outline">Refresh</button>
+        </div>
+
+        <div class="card" style="margin-bottom: 1rem;">
+          <h3>Pending Refund Requests</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Request ID</th>
+                  <th>Payment ID</th>
+                  <th>Reason</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="refunds-body">
+                <tr><td colspan="5" class="muted center">No pending refund requests</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 1rem;">
+          <h3>Account Controls (Block / Unblock)</h3>
+          <form id="account-control-form" class="inline-form">
+            <input type="text" id="control-user-id" placeholder="Customer UUID" required />
+            <input type="text" id="control-reason" placeholder="Reason (for block)" />
+            <button type="button" id="block-user-btn" class="btn btn-danger">Block</button>
+            <button type="button" id="unblock-user-btn" class="btn btn-outline">Unblock</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="view-header" style="margin-bottom: 0.75rem;">
+            <h3 style="margin:0;">Notification Templates & Retries</h3>
+            <button id="retry-notifs-btn" class="btn btn-sm btn-outline">Retry Pending Notifications</button>
+          </div>
+          <div id="templates-list" class="stack"></div>
+        </div>
+      </section>
+
+      <!-- Admin Console View -->
+      <section id="view-admin" class="view hidden">
+        <div class="view-header">
+          <div>
+            <h2>Admin Console</h2>
+            <p class="muted">Fee rules, configuration settings, audit logs, and settlement reconciliation</p>
+          </div>
+          <button id="refresh-admin-btn" class="btn btn-outline">Refresh All</button>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3>Fee Rules</h3>
+            <div id="fee-rules-list" class="stack"></div>
+          </div>
+
+          <div class="card">
+            <h3>System Configuration</h3>
+            <form id="config-form" class="inline-form" style="margin-bottom: 0.75rem;">
+              <input type="text" id="cfg-key" placeholder="SETTING_KEY" required />
+              <input type="text" id="cfg-val" placeholder="Value" required />
+              <button type="submit" class="btn btn-primary">Save</button>
+            </form>
+            <div id="config-list" class="stack"></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 1rem;">
+          <h3>Settlement Reconciliation (CSV)</h3>
+          <form id="recon-form" class="stack">
+            <div class="two-col">
+              <label>
+                Biller
+                <select id="recon-biller-id" required></select>
+              </label>
+              <label>
+                File Date
+                <input type="date" id="recon-date" required />
+              </label>
+            </div>
+            <label>
+              File Name
+              <input type="text" id="recon-filename" value="settlement.csv" required />
+            </label>
+            <label>
+              CSV Content
+              <textarea id="recon-csv" rows="4" required>biller_reference,amount,status
+EC-123456,123.45,SETTLED</textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Run Reconciliation</button>
+          </form>
+          <div id="recon-result" class="result-box hidden"></div>
+        </div>
+
+        <div class="card" style="margin-top: 1rem;">
+          <h3>Audit Logs</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Actor</th>
+                  <th>Entity</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="audit-body">
+                <tr><td colspan="4" class="muted center">No audit records</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="two-col" style="margin-top: 1rem;">
+          <div class="card">
+            <h3>Create Agent</h3>
+            <form id="create-agent-form" class="stack">
+              <input type="text" id="agent-name" placeholder="Agent Full Name" required />
+              <input type="text" id="agent-phone" placeholder="01099998888" required />
+              <input type="email" id="agent-email" placeholder="agent2@paylink.test" required />
+              <input type="password" id="agent-pass" placeholder="Password@123" required />
+              <button type="submit" class="btn btn-primary">Create Agent</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Pending KYC Requests</h3>
+            <div id="kyc-pending-list" class="stack"></div>
+          </div>
+        </div>
+
+        <div class="two-col" style="margin-top: 1rem;">
+          <div class="card">
+            <h3>Add Biller</h3>
+            <form id="create-biller-form" class="stack">
+              <input type="text" id="biller-code" placeholder="Code (e.g. GASCO)" required />
+              <input type="text" id="biller-name" placeholder="Name (e.g. GasCo)" required />
+              <select id="biller-protocol">
+                <option value="REST_JSON">REST_JSON</option>
+                <option value="SOAP_XML">SOAP_XML</option>
+              </select>
+              <input type="text" id="biller-url" placeholder="http://electroco:8101" required />
+              <button type="submit" class="btn btn-primary">Add Biller</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Add Biller Service</h3>
+            <form id="create-service-form" class="stack">
+              <select id="svc-biller-id" required></select>
+              <input type="text" id="svc-code" placeholder="Service Code (e.g. GAS_BILL)" required />
+              <input type="text" id="svc-name" placeholder="Service Name" required />
+              <input type="text" id="svc-type" placeholder="Service Type (e.g. GAS)" required />
+              <input type="text" id="svc-fields" placeholder="Required fields (comma-separated, e.g. meter_number)" required />
+              <div class="row-actions">
+                <input type="number" step="0.01" id="svc-min" value="5.00" required />
+                <input type="number" step="0.01" id="svc-max" value="10000.00" required />
+              </div>
+              <button type="submit" class="btn btn-primary">Add Service</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 1rem;">
+          <h3>Upsert Notification Template</h3>
+          <form id="template-form" class="stack">
+            <div class="two-col">
+              <input type="text" id="tpl-code" placeholder="PAYMENT_COMPLETED" required />
+              <select id="tpl-channel">
+                <option value="SMS">SMS</option>
+                <option value="PUSH">PUSH</option>
+                <option value="EMAIL">EMAIL</option>
+              </select>
+            </div>
+            <textarea id="tpl-body" rows="2" placeholder="PayLink: Payment {reference} of {total_amount} EGP succeeded." required></textarea>
+            <button type="submit" class="btn btn-primary">Save Template</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/ui/app.js"></script>
+</body>
+</html>
