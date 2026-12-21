@@ -516,20 +516,44 @@ EC-123456,123.45,SETTLED</textarea>
           </div>
         </div>
 
-        <div class="card" style="margin-top: 1rem;">
-          <h3>Upsert Notification Template</h3>
-          <form id="template-form" class="stack">
-            <div class="two-col">
-              <input type="text" id="tpl-code" placeholder="PAYMENT_COMPLETED" required />
-              <select id="tpl-channel">
-                <option value="SMS">SMS</option>
-                <option value="PUSH">PUSH</option>
-                <option value="EMAIL">EMAIL</option>
-              </select>
-            </div>
-            <textarea id="tpl-body" rows="2" placeholder="PayLink: Payment {reference} of {total_amount} EGP succeeded." required></textarea>
-            <button type="submit" class="btn btn-primary">Save Template</button>
-          </form>
+        <div class="two-col" style="margin-top: 1rem;">
+          <div class="card">
+            <h3>Fee Promotions (0.00 EGP Fee)</h3>
+            <form id="promotion-form" class="stack" style="margin-bottom: 0.75rem;">
+              <label>
+                Biller
+                <select id="promo-biller-id" required></select>
+              </label>
+              <div class="row-actions">
+                <label>
+                  Start Date
+                  <input type="date" id="promo-start" required />
+                </label>
+                <label>
+                  End Date
+                  <input type="date" id="promo-end" required />
+                </label>
+              </div>
+              <button type="submit" class="btn btn-primary">Add Promotion</button>
+            </form>
+            <div id="promotions-list" class="stack"></div>
+          </div>
+
+          <div class="card">
+            <h3>Upsert Notification Template</h3>
+            <form id="template-form" class="stack">
+              <div class="two-col">
+                <input type="text" id="tpl-code" placeholder="PAYMENT_COMPLETED" required />
+                <select id="tpl-channel">
+                  <option value="SMS">SMS</option>
+                  <option value="PUSH">PUSH</option>
+                  <option value="EMAIL">EMAIL</option>
+                </select>
+              </div>
+              <textarea id="tpl-body" rows="2" placeholder="PayLink: Payment {reference} of {total_amount} EGP succeeded." required></textarea>
+              <button type="submit" class="btn btn-primary">Save Template</button>
+            </form>
+          </div>
         </div>
       </section>
     </main>
