@@ -639,12 +639,13 @@ $("unblock-user-btn").addEventListener("click", async () => {
 // ---------- Admin Console ----------
 async function loadAdminConsole() {
   try {
-    const [rules, configs, audit, billers, kycPending] = await Promise.all([
+    const [rules, configs, audit, billers, kycPending, promotions] = await Promise.all([
       api("/fees/rules"),
       api("/admin/config"),
       api("/admin/audit?limit=25"),
       api("/billers"),
       api("/verification/requests"),
+      api("/fees/promotions"),
     ]);
 
     const defaultFeeParams = {
@@ -718,9 +719,45 @@ async function loadAdminConsole() {
       .join("");
     $("recon-biller-id").innerHTML = billerOptions;
     $("svc-biller-id").innerHTML = billerOptions;
+    $("promo-biller-id").innerHTML = billerOptions;
+    const todayIso = new Date().toISOString().slice(0, 10);
     if (!$("recon-date").value) {
-      $("recon-date").value = new Date().toISOString().slice(0, 10);
+      $("recon-date").value = todayIso;
     }
+    if (!$("promo-start").value) {
+      $("promo-start").value = todayIso;
+    }
+    if (!$("promo-end").value) {
+      $("promo-end").value = todayIso;
+    }
+
+    const billerNameById = Object.fromEntries(billers.map((b) => [b.id, `${b.name} (${b.code})`]));
+    $("promotions-list").innerHTML = promotions.length
+      ? promotions
+          .map(
+            (p) => `
+          <div class="result-box" style="margin-top:0;">
+            <div class="kv">
+              <span><strong>${billerNameById[p.biller_id] || p.biller_id}</strong></span>
+              <button class="btn btn-sm btn-danger" data-del-promo="${p.id}">Delete</button>
+            </div>
+            <div class="small muted">${p.start_date} &rarr; ${p.end_date}</div>
+          </div>`
+          )
+          .join("")
+      : `<div class="muted small">No promotions configured</div>`;
+
+    document.querySelectorAll("[data-del-promo]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await api(`/fees/promotions/${btn.dataset.delPromo}`, { method: "DELETE" });
+          toast("Promotion deleted!");
+          loadAdminConsole();
+        } catch (err) {
+          toast(err.message, "err");
+        }
+      });
+    });
 
     $("kyc-pending-list").innerHTML = kycPending.length
       ? kycPending
@@ -891,6 +928,24 @@ $("template-form").addEventListener("submit", async (e) => {
       }),
     });
     toast("Notification template saved!");
+  } catch (err) {
+    toast(err.message, "err");
+  }
+});
+
+$("promotion-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/fees/promotions", {
+      method: "POST",
+      body: JSON.stringify({
+        biller_id: $("promo-biller-id").value,
+        start_date: $("promo-start").value,
+        end_date: $("promo-end").value,
+      }),
+    });
+    toast("Promotion added!");
+    loadAdminConsole();
   } catch (err) {
     toast(err.message, "err");
   }

@@ -11,11 +11,14 @@ from src.api.dependencies import require_admin
 from src.db.session import get_db
 from src.models.biller import Biller
 from src.models.fee_rule import FeeRule
+from src.models.promotion import Promotion
 from src.models.user import User
 from src.schemas.fee_rule import (
     FeeRuleCreateRequest,
     FeeRuleResponse,
     FeeRuleUpdateRequest,
+    PromotionCreateRequest,
+    PromotionResponse,
 )
 from src.services.fees.strategies import (
     FixedFeeStrategy,
@@ -24,6 +27,7 @@ from src.services.fees.strategies import (
 )
 
 router = APIRouter(prefix="/fees/rules", tags=["Fee Rules"])
+promotions_router = APIRouter(prefix="/fees/promotions", tags=["Fee Promotions"])
 
 STRATEGIES = {
     "FIXED": FixedFeeStrategy,
@@ -197,6 +201,72 @@ def delete_fee_rule(
 
     db.delete(fee_rule)
 
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+
+@promotions_router.get("", response_model=list[PromotionResponse])
+def list_promotions(
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(require_admin),
+):
+    return db.scalars(
+        select(Promotion).order_by(Promotion.start_date.desc())
+    ).all()
+
+
+@promotions_router.post(
+    "",
+    response_model=PromotionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_promotion(
+    request: PromotionCreateRequest,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(require_admin),
+):
+    biller = db.get(Biller, request.biller_id)
+    if biller is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Biller not found.",
+        )
+
+    promotion = Promotion(
+        biller_id=request.biller_id,
+        start_date=request.start_date,
+        end_date=request.end_date,
+    )
+    db.add(promotion)
+    try:
+        db.commit()
+        db.refresh(promotion)
+    except Exception:
+        db.rollback()
+        raise
+    return promotion
+
+
+@promotions_router.delete(
+    "/{promotion_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_promotion(
+    promotion_id: UUID,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(require_admin),
+):
+    promotion = db.get(Promotion, promotion_id)
+    if promotion is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Promotion not found.",
+        )
+
+    db.delete(promotion)
     try:
         db.commit()
     except Exception:
